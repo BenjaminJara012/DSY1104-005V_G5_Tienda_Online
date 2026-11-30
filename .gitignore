@@ -1,2 +1,21 @@
+# React
+node_modules/
+dist/
+coverage/
 
-/node_modules/
+# Java y Maven
+target/
+*.class
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Archivos de registro
+*.log
