@@ -6,6 +6,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+
 public interface ProductoRepository
         extends JpaRepository<Producto, Long> {
 
@@ -30,4 +36,10 @@ public interface ProductoRepository
                 String titulo);
 
         boolean existsByTituloIgnoreCase(String titulo);
+
+        // Bloquear el producto mientras se procesa una compra
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("SELECT p FROM Producto p WHERE p.id = :id")
+        Optional<Producto> buscarPorIdConBloqueo(
+                @Param("id") Long id);
 }

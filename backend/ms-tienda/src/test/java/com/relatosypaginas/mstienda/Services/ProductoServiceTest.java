@@ -136,7 +136,7 @@ class ProductoServiceTest {
         dto.setStock(15);
         dto.setDescuento(20);
 
-        when(productoRepository.findById(1L))
+        when(productoRepository.buscarPorIdConBloqueo(1L))
                 .thenReturn(Optional.of(producto));
 
         when(categoriaRepository.findById(1L))
@@ -162,7 +162,7 @@ class ProductoServiceTest {
     @Test
     void eliminarProductoLogicamente() {
 
-        when(productoRepository.findById(1L))
+        when(productoRepository.buscarPorIdConBloqueo(1L))
                 .thenReturn(Optional.of(producto));
 
         productoService.eliminar(1L);
@@ -181,7 +181,7 @@ class ProductoServiceTest {
 
         producto.setActivo(false);
 
-        when(productoRepository.findById(1L))
+        when(productoRepository.buscarPorIdConBloqueo(1L))
                 .thenReturn(Optional.of(producto));
 
         when(productoRepository.save(any(Producto.class)))

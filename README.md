@@ -132,16 +132,74 @@ Después de inicializar el catálogo, detener el microservicio y desactivar la c
 $env:TIENDA_CATALOGO_INICIALIZAR = "false"
 ```
 
-### Pruebas automatizadas
+### Estado de seguridad
 
-Las pruebas utilizan JUnit 5 y Mockito para verificar la lógica de negocio de los servicios.
+Actualmente los endpoints se encuentran disponibles para pruebas locales de desarrollo. La autenticación JWT y la autorización por roles se incorporarán durante la integración con `ms-auth`.
+
+## Módulo de compras e inventario
+
+El microservicio `ms-tienda` permite registrar compras, administrar órdenes y actualizar automáticamente el inventario de productos mediante transacciones de MySQL.
+
+### Endpoints de órdenes
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | `/api/ordenes` | Confirmar una compra |
+| GET | `/api/ordenes` | Listar todas las órdenes |
+| GET | `/api/ordenes/{codigo}` | Consultar una orden por su código |
+| PATCH | `/api/ordenes/{codigo}/estado` | Actualizar el estado del pedido |
+
+### Reglas de negocio
+
+- Generación automática de códigos únicos para las órdenes.
+- Validación de productos existentes y activos.
+- Validación de cantidades y disponibilidad de stock.
+- Prevención de productos duplicados dentro de una compra.
+- Cálculo de precios, descuentos y subtotales desde el backend.
+- Conservación de los precios históricos de cada venta.
+- Descuento automático del inventario.
+- Uso de `@Transactional` para garantizar la atomicidad de las compras.
+- Uso de bloqueo pesimista (`PESSIMISTIC_WRITE`) para controlar modificaciones concurrentes.
+- Procesamiento de productos en orden ascendente de ID para reducir el riesgo de bloqueos mutuos.
+- Validación de las transiciones de estado de los pedidos.
+
+### Estados del pedido
+
+El flujo establecido para las órdenes es:
+
+`pendiente → preparando → enviado → entregado`
+
+No se permite retroceder ni saltar etapas del pedido.
+
+Actualmente el sistema utiliza un mecanismo de pago simulado. No existe integración con una plataforma de pagos real.
+
+### Pruebas manuales de compras
+
+Se realizaron pruebas mediante Postman, PowerShell y consultas directas a MySQL para comprobar:
+
+- Registro exitoso de compras.
+- Persistencia de órdenes y detalles.
+- Cálculo de descuentos y totales.
+- Actualización automática de inventario.
+- Rechazo de compras con stock insuficiente.
+- Validación de solicitudes incorrectas.
+- Rollback ante compras fallidas.
+- Actualización y validación de estados.
+- Control de inventario ante solicitudes concurrentes.
+
+En la prueba de concurrencia, dos solicitudes intentaron adquirir cinco unidades de un producto con ocho unidades disponibles. Una solicitud obtuvo HTTP 201 y la otra HTTP 409, conservando un stock final de tres unidades.
+
+## Pruebas automatizadas
+
+El proyecto utiliza JUnit 5 y Mockito para comprobar la lógica de negocio de los servicios, además de una prueba de carga del contexto de Spring Boot.
 
 | Clase | Pruebas aprobadas |
 |---|---:|
+| MsTiendaApplicationTests | 1 |
 | CategoriaServiceTest | 7 |
 | ProductoServiceTest | 8 |
-| MsTiendaApplicationTests | 1 |
-| **Total** | **16** |
+| OrdenServiceTest | 10 |
+| **Total** | **26** |
 
 Para ejecutar todas las pruebas desde `backend/ms-tienda`:
 
@@ -149,16 +207,24 @@ Para ejecutar todas las pruebas desde `backend/ms-tienda`:
 .\mvnw.cmd test
 ```
 
-MySQL debe estar disponible y la variable `TIENDA_DB_PASSWORD` debe estar configurada para ejecutar la prueba de contexto de Spring Boot.
-
-Para ejecutar únicamente las pruebas unitarias:
+Para ejecutar exclusivamente las pruebas de órdenes:
 
 ```powershell
-.\mvnw.cmd "-Dtest=CategoriaServiceTest,ProductoServiceTest" test
+.\mvnw.cmd "-Dtest=OrdenServiceTest" test
 ```
 
-**Último resultado:** 16 pruebas ejecutadas, 0 fallos, 0 errores y 0 pruebas omitidas.
+Para ejecutar todas las pruebas unitarias de los servicios:
 
-### Estado de seguridad
+```powershell
+.\mvnw.cmd "-Dtest=CategoriaServiceTest,ProductoServiceTest,OrdenServiceTest" test
+```
 
-Actualmente los endpoints se encuentran disponibles para pruebas locales de desarrollo. La autenticación JWT y la autorización por roles se incorporarán durante la integración con `ms-auth`.
+MySQL debe estar disponible y la variable `TIENDA_DB_PASSWORD` debe estar configurada para ejecutar la prueba de contexto de Spring Boot.
+
+**Último resultado:** 26 pruebas ejecutadas, 0 fallos, 0 errores y 0 pruebas omitidas.
+
+Las pruebas unitarias se complementan con verificaciones manuales de persistencia, transacciones y concurrencia sobre MySQL.
+
+### Consideraciones pendientes
+
+Los endpoints se encuentran disponibles para pruebas locales de desarrollo. La autenticación JWT y la autorización por roles se incorporarán durante la integración con `ms-auth`.

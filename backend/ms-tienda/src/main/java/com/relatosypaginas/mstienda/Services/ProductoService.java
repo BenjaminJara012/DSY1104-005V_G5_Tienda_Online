@@ -32,7 +32,7 @@ public class ProductoService {
                 .stream()
                 .map(this::convertirDTO)
                 .toList();
-    }
+                }
 
     // Listar todos los productos para administración
     @Transactional(readOnly = true)
@@ -42,7 +42,7 @@ public class ProductoService {
                 .stream()
                 .map(this::convertirDTO)
                 .toList();
-    }
+        }
 
     // Buscar producto activo por ID
     @Transactional(readOnly = true)
@@ -55,7 +55,7 @@ public class ProductoService {
                                 "Producto no encontrado: " + id));
 
         return convertirDTO(producto);
-    }
+        }
 
     // Crear un producto
     public ProductoResponseDTO crear(ProductoRequestDTO dto) {
@@ -66,7 +66,7 @@ public class ProductoService {
         producto.setActivo(true);
 
         return convertirDTO(productoRepository.save(producto));
-    }
+        }
 
     // Actualizar un producto existente
     public ProductoResponseDTO actualizar(
@@ -77,7 +77,7 @@ public class ProductoService {
         aplicarDatos(producto, dto);
 
         return convertirDTO(productoRepository.save(producto));
-    }
+        }
 
     // Eliminar lógicamente un producto
     public void eliminar(Long id) {
@@ -87,7 +87,7 @@ public class ProductoService {
         producto.setActivo(false);
 
         productoRepository.save(producto);
-    }
+        }
 
     // Reactivar un producto desactivado
     public ProductoResponseDTO reactivar(Long id) {
@@ -97,7 +97,7 @@ public class ProductoService {
         producto.setActivo(true);
 
         return convertirDTO(productoRepository.save(producto));
-    }
+        }
 
     // Filtrar productos por categoría
     @Transactional(readOnly = true)
@@ -110,7 +110,7 @@ public class ProductoService {
                 .stream()
                 .map(this::convertirDTO)
                 .toList();
-    }
+        }
 
     // Listar productos en oferta
     @Transactional(readOnly = true)
@@ -121,7 +121,7 @@ public class ProductoService {
                 .stream()
                 .map(this::convertirDTO)
                 .toList();
-    }
+        }
 
     // Buscar productos por título
     @Transactional(readOnly = true)
@@ -133,16 +133,16 @@ public class ProductoService {
                 .stream()
                 .map(this::convertirDTO)
                 .toList();
-    }
+        }
 
     // Obtener producto o lanzar excepción
     private Producto obtenerProducto(Long id) {
 
-        return productoRepository.findById(id)
+        return productoRepository.buscarPorIdConBloqueo(id)
                 .orElseThrow(() ->
                         new RecursoNoEncontradoException(
                                 "Producto no encontrado: " + id));
-    }
+        }
 
     // Obtener categoría o lanzar excepción
     private Categoria obtenerCategoria(Long id) {
@@ -151,7 +151,7 @@ public class ProductoService {
                 .orElseThrow(() ->
                         new RecursoNoEncontradoException(
                                 "Categoría no encontrada: " + id));
-    }
+        }
 
     // Aplicar los datos recibidos desde el DTO
     private void aplicarDatos(
@@ -168,7 +168,7 @@ public class ProductoService {
         producto.setDescuento(
                 dto.isOferta() ? dto.getDescuento() : 0);
         producto.setStock(dto.getStock());
-    }
+        }
 
     // Calcular el precio final aplicando el descuento
     public BigDecimal calcularPrecioFinal(Producto producto) {
@@ -184,7 +184,7 @@ public class ProductoService {
                         0,
                         RoundingMode.HALF_UP
                 );
-    }
+        }
 
     // Convertir entidad a DTO
     private ProductoResponseDTO convertirDTO(Producto producto) {
