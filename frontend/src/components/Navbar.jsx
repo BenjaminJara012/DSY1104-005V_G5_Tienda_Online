@@ -1,4 +1,4 @@
-
+﻿
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 
@@ -7,7 +7,7 @@ import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
   const { cantidadTotal } = useCarrito();
-  const { esAdministrador, logout } = useAuth();
+  const { usuario, esAdministrador, esVendedor, logout } = useAuth();
 
   const [busqueda, setBusqueda] = useState("");
   const navigate = useNavigate();
@@ -64,11 +64,11 @@ function Navbar() {
         {/* Autenticación y carrito */}
         <div className="header-actions">
           <div className="auth-links">
-            {esAdministrador ? (
+            {usuario ? (
               <>
-                <Link to="/admin">
-                  Panel administrador
-                </Link>
+                {esAdministrador && <Link to="/admin">Panel administrador</Link>}
+{esVendedor && <Link to="/vendedor">Panel vendedor</Link>}
+<span>Hola, {usuario.nombre}</span>
 
                 <span>|</span>
 
@@ -167,3 +167,4 @@ function Navbar() {
 }
 
 export default Navbar;
+

@@ -1,51 +1,67 @@
-
-import {
-  createContext,
-  useContext,
-  useState
-} from "react";
-
+﻿import { createContext, useContext, useState, useEffect } from "react";
 import {
   iniciarSesion,
   obtenerSesion,
-  cerrarSesion
+  cerrarSesion,
+  renovarSesion
 } from "../services/authService";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [usuario, setUsuario] = useState(
-    () => obtenerSesion()
-  );
+  const [usuario, setUsuario] = useState(null);
+  const [cargando, setCargando] = useState(true);
 
-  const login = (email, password) => {
-    const usuarioAutenticado = iniciarSesion(
-      email,
-      password
-    );
+  useEffect(() => {
+    let activo = true;
 
-    setUsuario(usuarioAutenticado);
+    async function restaurar() {
+      try {
+        await renovarSesion();
+        if (activo) setUsuario(obtenerSesion());
+      } catch {
+        if (activo) setUsuario(null);
+      } finally {
+        if (activo) setCargando(false);
+      }
+    }
 
-    return usuarioAutenticado;
-  };
+    restaurar();
+    const timer = setInterval(restaurar, 720000);
 
-  const logout = () => {
-    cerrarSesion();
+    return () => {
+      activo = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  async function login(email, password) {
+    const u = await iniciarSesion(email, password);
+    setUsuario(u);
+    return u;
+  }
+
+  async function logout() {
+    const cierre = cerrarSesion();
     setUsuario(null);
-  };
-
-  const esAdministrador =
-    usuario?.rol === "administrador";
+    try {
+      await cierre;
+    } catch {
+      console.warn("No se pudo revocar el refresh token.");
+    }
+  }
 
   return (
-    <AuthContext.Provider
-      value={{
-        usuario,
-        login,
-        logout,
-        esAdministrador
-      }}
-    >
+    <AuthContext.Provider value={{
+      usuario,
+      login,
+      logout,
+      cargando,
+      estaAutenticado: Boolean(usuario),
+      esAdministrador: usuario?.rol === "ADMIN",
+      esVendedor: usuario?.rol === "VENDEDOR",
+      esCliente: usuario?.rol === "CLIENTE"
+    }}>
       {children}
     </AuthContext.Provider>
   );
@@ -53,12 +69,6 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   const contexto = useContext(AuthContext);
-
-  if (!contexto) {
-    throw new Error(
-      "useAuth debe utilizarse dentro de AuthProvider"
-    );
-  }
-
+  if (!contexto) throw new Error("AuthProvider requerido");
   return contexto;
 }
