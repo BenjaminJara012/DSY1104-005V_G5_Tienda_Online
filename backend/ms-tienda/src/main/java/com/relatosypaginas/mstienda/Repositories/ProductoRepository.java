@@ -10,7 +10,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
+import com.relatosypaginas.mstienda.DTOs.StockBajoDTO;
 
 public interface ProductoRepository
         extends JpaRepository<Producto, Long> {
@@ -42,4 +42,27 @@ public interface ProductoRepository
         @Query("SELECT p FROM Producto p WHERE p.id = :id")
         Optional<Producto> buscarPorIdConBloqueo(
                 @Param("id") Long id);
+
+
+        // Contar los productos activos del catálogo
+        Long countByActivoTrue();
+
+        // Contar los productos activos con stock bajo
+        Long countByActivoTrueAndStockLessThanEqual(int limite);
+
+        // Obtener los productos activos próximos a agotarse
+        @Query("""
+        SELECT new com.relatosypaginas.mstienda.DTOs.StockBajoDTO(
+                p.id,
+                p.titulo,
+                p.categoria.nombre,
+                p.stock
+        )
+        FROM Producto p
+        WHERE p.activo = true
+        AND p.stock <= :limite
+        ORDER BY p.stock ASC, p.id ASC
+        """)
+        List<StockBajoDTO> obtenerProductosStockBajo(
+                @Param("limite") int limite);
 }

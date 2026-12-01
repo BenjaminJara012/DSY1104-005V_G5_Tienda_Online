@@ -193,13 +193,15 @@ En la prueba de concurrencia, dos solicitudes intentaron adquirir cinco unidades
 
 El proyecto utiliza JUnit 5 y Mockito para comprobar la lógica de negocio de los servicios, además de una prueba de carga del contexto de Spring Boot.
 
-| Clase | Pruebas aprobadas |
+
+| Archivo | Pruebas aprobadas |
 |---|---:|
-| MsTiendaApplicationTests | 1 |
 | CategoriaServiceTest | 7 |
 | ProductoServiceTest | 8 |
 | OrdenServiceTest | 10 |
-| **Total** | **26** |
+| ReporteServiceTest | 10 |
+| MsTiendaApplicationTests | 1 |
+| **Total** | **36** |
 
 Para ejecutar todas las pruebas desde `backend/ms-tienda`:
 
@@ -228,3 +230,30 @@ Las pruebas unitarias se complementan con verificaciones manuales de persistenci
 ### Consideraciones pendientes
 
 Los endpoints se encuentran disponibles para pruebas locales de desarrollo. La autenticación JWT y la autorización por roles se incorporarán durante la integración con `ms-auth`.
+
+## Módulo de reportes y estadísticas
+
+El microservicio ms-tienda proporciona información estadística
+para el panel administrativo de Relatos & Páginas, utilizando
+los datos persistidos en MySQL.
+
+### Funcionalidades implementadas
+
+- Resumen general de ingresos y órdenes aprobadas.
+- Cantidad total de unidades vendidas.
+- Ranking de productos más vendidos.
+- Ventas agrupadas por categoría.
+- Ventas mensuales por año.
+- Ventas por temporada: verano, otoño, invierno y primavera.
+- Cantidad de productos activos.
+- Alertas de inventario con stock igual o inferior a 5 unidades.
+- Procesamiento de fechas según la zona horaria America/Santiago.
+
+Los indicadores de ventas consideran únicamente órdenes con
+estado de pago aprobado.
+
+Las pruebas fueron implementadas utilizando JUnit y Mockito,
+complementadas con pruebas manuales mediante Postman y
+consultas SQL directamente en MySQL.
+
+Resultado: 36 pruebas aprobadas, sin fallos ni errores.
