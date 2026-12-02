@@ -20,6 +20,10 @@ public interface OrdenRepository
         // Buscar una orden mediante su código público
         Optional<Orden> findByCodigo(String codigo);
 
+        // Buscar una orden que pertenezca al usuario autenticado
+        Optional<Orden> findByCodigoAndUsuarioId(
+                String codigo, Long usuarioId);
+
         // Listar órdenes desde la más reciente
         List<Orden> findAllByOrderByFechaDesc();
 

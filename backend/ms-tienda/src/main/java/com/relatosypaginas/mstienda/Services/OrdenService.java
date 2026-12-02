@@ -28,13 +28,18 @@ import java.util.UUID;
 @Transactional
 public class OrdenService {
 
-    private final OrdenRepository ordenRepository;
-    private final DetalleOrdenRepository detalleOrdenRepository;
-    private final ProductoRepository productoRepository;
-    private final ProductoService productoService;
+        private final OrdenRepository ordenRepository;
+        private final DetalleOrdenRepository detalleOrdenRepository;
+        private final ProductoRepository productoRepository;
+        private final ProductoService productoService;
 
-    // Confirmar una compra y actualizar el inventario
-    public OrdenResponseDTO confirmarCompra(OrdenRequestDTO dto) {
+        public OrdenResponseDTO confirmarCompra(
+                OrdenRequestDTO dto, Long usuarioId) {
+
+        if (usuarioId == null || usuarioId <= 0) {
+                throw new IllegalArgumentException(
+                        "El identificador del usuario no es válido");
+        }
 
         Map<Long, Integer> cantidades = validarCarrito(dto);
 
@@ -42,6 +47,9 @@ public class OrdenService {
 
         orden.setCodigo("ORD-" + UUID.randomUUID());
         orden.setFecha(Instant.now());
+
+        // Asociar la orden al usuario autenticado
+        orden.setUsuarioId(usuarioId);
 
         // Datos del cliente
         orden.setNombreCliente(dto.getCliente().getNombre());
@@ -65,64 +73,64 @@ public class OrdenService {
         // Procesar productos en orden ascendente de ID
         for (Map.Entry<Long, Integer> item : cantidades.entrySet()) {
 
-            Long productoId = item.getKey();
-            int cantidad = item.getValue();
+                Long productoId = item.getKey();
+                int cantidad = item.getValue();
 
-            Producto producto = productoRepository
-                    .buscarPorIdConBloqueo(productoId)
-                    .orElseThrow(() ->
-                            new RecursoNoEncontradoException(
-                                    "Producto no encontrado: " + productoId));
+                Producto producto = productoRepository
+                        .buscarPorIdConBloqueo(productoId)
+                        .orElseThrow(() ->
+                                new RecursoNoEncontradoException(
+                                        "Producto no encontrado: " + productoId));
 
-            // Validar disponibilidad del producto
-            if (!producto.isActivo()) {
+                // Validar disponibilidad del producto
+                if (!producto.isActivo()) {
+                        throw new ConflictoException(
+                                "El producto no está disponible: "
+                                        + producto.getTitulo());
+                }
+
+                // Validar stock disponible
+                if (producto.getStock() < cantidad) {
+                        throw new ConflictoException(
+                                "Stock insuficiente para: "
+                                        + producto.getTitulo());
+                }
+
+                // Calcular precios utilizando los datos de MySQL
+                BigDecimal precioOriginal = producto.getPrecio();
+
+                BigDecimal precioUnitario =
+                        productoService.calcularPrecioFinal(producto);
+
+                BigDecimal subtotal = precioUnitario.multiply(
+                        BigDecimal.valueOf(cantidad));
+
+                // Registrar los datos históricos de la venta
+                DetalleOrden detalle = new DetalleOrden();
+
+                detalle.setOrden(orden);
+                detalle.setProducto(producto);
+                detalle.setTituloProducto(producto.getTitulo());
+                detalle.setPrecioOriginal(precioOriginal);
+                detalle.setPrecioUnitario(precioUnitario);
+                detalle.setCantidad(cantidad);
+                detalle.setSubtotal(subtotal);
+
+                detalles.add(detalle);
+
+                total = total.add(subtotal);
+
+                // Descontar unidades del inventario
+                producto.setStock(producto.getStock() - cantidad);
+
+                productoRepository.save(producto);
+                }
+
+                // Evitar superar la capacidad monetaria de la columna total
+                if (total.precision() > 15) {
                 throw new ConflictoException(
-                        "El producto no está disponible: "
-                                + producto.getTitulo());
-            }
-
-            // Validar stock disponible
-            if (producto.getStock() < cantidad) {
-                throw new ConflictoException(
-                        "Stock insuficiente para: "
-                                + producto.getTitulo());
-            }
-
-            // Calcular precios utilizando los datos de MySQL
-            BigDecimal precioOriginal = producto.getPrecio();
-
-            BigDecimal precioUnitario =
-                    productoService.calcularPrecioFinal(producto);
-
-            BigDecimal subtotal = precioUnitario.multiply(
-                    BigDecimal.valueOf(cantidad));
-
-            // Registrar los datos históricos de la venta
-            DetalleOrden detalle = new DetalleOrden();
-
-            detalle.setOrden(orden);
-            detalle.setProducto(producto);
-            detalle.setTituloProducto(producto.getTitulo());
-            detalle.setPrecioOriginal(precioOriginal);
-            detalle.setPrecioUnitario(precioUnitario);
-            detalle.setCantidad(cantidad);
-            detalle.setSubtotal(subtotal);
-
-            detalles.add(detalle);
-
-            total = total.add(subtotal);
-
-            // Descontar unidades del inventario
-            producto.setStock(producto.getStock() - cantidad);
-
-            productoRepository.save(producto);
-        }
-
-        // Evitar superar la capacidad monetaria de la columna total
-        if (total.precision() > 15) {
-            throw new ConflictoException(
-                    "El total de la compra supera el límite permitido");
-        }
+                        "El total de la compra supera el límite permitido");
+                }
 
         // Registrar la orden
         orden.setTotal(total);
@@ -138,126 +146,151 @@ public class OrdenService {
                 detalleOrdenRepository.saveAll(detalles);
 
         return convertirDTO(ordenGuardada, detallesGuardados);
-    }
+        }
 
-    // Listar todas las órdenes
-    @Transactional(readOnly = true)
-    public List<OrdenResponseDTO> listar() {
+        // Listar todas las órdenes
+        @Transactional(readOnly = true)
+        public List<OrdenResponseDTO> listar() {
 
-        return ordenRepository.findAllByOrderByFechaDesc()
+                return ordenRepository.findAllByOrderByFechaDesc()
+                        .stream()
+                        .map(this::convertirDTO)
+                        .toList();
+        }
+
+        // Listar las órdenes del usuario autenticado
+        @Transactional(readOnly = true)
+        public List<OrdenResponseDTO> listarPorUsuario(Long usuarioId) {
+
+        return ordenRepository
+                .findByUsuarioIdOrderByFechaDesc(usuarioId)
                 .stream()
                 .map(this::convertirDTO)
                 .toList();
-    }
+        }
 
-    // Buscar una orden mediante su código
-    @Transactional(readOnly = true)
-    public OrdenResponseDTO buscarPorCodigo(String codigo) {
+        // Buscar una orden mediante su código
+        @Transactional(readOnly = true)
+        public OrdenResponseDTO buscarPorCodigo(String codigo) {
 
-        Orden orden = obtenerOrden(codigo);
+                Orden orden = obtenerOrden(codigo);
 
-        return convertirDTO(orden);
-    }
+                return convertirDTO(orden);
+        }
 
-    // Actualizar el estado del pedido
-    public OrdenResponseDTO actualizarEstado(
-            String codigo, EstadoOrdenRequestDTO dto) {
+        // Buscar una orden perteneciente al usuario autenticado
+        @Transactional(readOnly = true)
+        public OrdenResponseDTO buscarPorCodigoYUsuario(
+                String codigo, Long usuarioId) {
 
         Orden orden = ordenRepository
-        .buscarPorCodigoConBloqueo(codigo)
-        .orElseThrow(() ->
-                new RecursoNoEncontradoException(
-                        "Orden no encontrada: " + codigo));
-
-        String actual = orden.getEstadoPedido();
-        String nuevo = dto.getEstadoPedido();
-
-        // Permitir mantener el estado actual
-        if (actual.equals(nuevo)) {
-            return convertirDTO(orden);
-        }
-
-        boolean transicionValida = switch (actual) {
-            case "pendiente" -> nuevo.equals("preparando");
-            case "preparando" -> nuevo.equals("enviado");
-            case "enviado" -> nuevo.equals("entregado");
-            default -> false;
-        };
-
-        if (!transicionValida) {
-            throw new ConflictoException(
-                    "No se puede cambiar el estado de "
-                            + actual + " a " + nuevo);
-        }
-
-        orden.setEstadoPedido(nuevo);
-
-        return convertirDTO(ordenRepository.save(orden));
-    }
-
-    // Validar carrito y evitar productos duplicados
-    private Map<Long, Integer> validarCarrito(OrdenRequestDTO dto) {
-
-        if (dto.getProductos() == null
-                || dto.getProductos().isEmpty()) {
-
-            throw new ConflictoException(
-                    "El carrito no puede estar vacío");
-        }
-
-        Map<Long, Integer> cantidades = new TreeMap<>();
-
-        for (DetalleOrdenRequestDTO item : dto.getProductos()) {
-
-            if (item == null
-                    || item.getId() == null
-                    || item.getId() <= 0
-                    || item.getCantidad() == null
-                    || item.getCantidad() <= 0) {
-
-                throw new ConflictoException(
-                        "Los datos del producto no son válidos");
-            }
-
-            if (cantidades.containsKey(item.getId())) {
-
-                throw new ConflictoException(
-                        "El carrito contiene productos duplicados");
-            }
-
-            cantidades.put(item.getId(), item.getCantidad());
-        }
-
-        return cantidades;
-    }
-
-    // Obtener una orden existente
-    private Orden obtenerOrden(String codigo) {
-
-        return ordenRepository.findByCodigo(codigo)
+                .findByCodigoAndUsuarioId(codigo, usuarioId)
                 .orElseThrow(() ->
                         new RecursoNoEncontradoException(
                                 "Orden no encontrada: " + codigo));
-    }
 
-    // Obtener los detalles asociados a una orden
-    private OrdenResponseDTO convertirDTO(Orden orden) {
+        return convertirDTO(orden);
+        }
 
-        List<DetalleOrden> detalles =
-                detalleOrdenRepository.findByOrden_Id(
-                        orden.getId());
+        // Actualizar el estado del pedido
+        public OrdenResponseDTO actualizarEstado(
+                String codigo, EstadoOrdenRequestDTO dto) {
 
-        return convertirDTO(orden, detalles);
-    }
+                Orden orden = ordenRepository
+                .buscarPorCodigoConBloqueo(codigo)
+                .orElseThrow(() ->
+                        new RecursoNoEncontradoException(
+                                "Orden no encontrada: " + codigo));
 
-    // Convertir la orden y sus detalles a DTO
-    private OrdenResponseDTO convertirDTO(
-            Orden orden, List<DetalleOrden> detalles) {
+                String actual = orden.getEstadoPedido();
+                String nuevo = dto.getEstadoPedido();
 
-        ClienteResponseDTO cliente = new ClienteResponseDTO(
-                orden.getNombreCliente(),
-                orden.getEmailCliente(),
-                orden.getTelefonoCliente()
+                // Permitir mantener el estado actual
+                if (actual.equals(nuevo)) {
+                return convertirDTO(orden);
+                }
+
+                boolean transicionValida = switch (actual) {
+                case "pendiente" -> nuevo.equals("preparando");
+                case "preparando" -> nuevo.equals("enviado");
+                case "enviado" -> nuevo.equals("entregado");
+                default -> false;
+                };
+
+                if (!transicionValida) {
+                throw new ConflictoException(
+                        "No se puede cambiar el estado de "
+                                + actual + " a " + nuevo);
+                }
+
+                orden.setEstadoPedido(nuevo);
+
+                return convertirDTO(ordenRepository.save(orden));
+        }
+
+        // Validar carrito y evitar productos duplicados
+        private Map<Long, Integer> validarCarrito(OrdenRequestDTO dto) {
+
+                if (dto.getProductos() == null
+                        || dto.getProductos().isEmpty()) {
+
+                throw new ConflictoException(
+                        "El carrito no puede estar vacío");
+                }
+
+                Map<Long, Integer> cantidades = new TreeMap<>();
+
+                for (DetalleOrdenRequestDTO item : dto.getProductos()) {
+
+                if (item == null
+                        || item.getId() == null
+                        || item.getId() <= 0
+                        || item.getCantidad() == null
+                        || item.getCantidad() <= 0) {
+
+                        throw new ConflictoException(
+                                "Los datos del producto no son válidos");
+                }
+
+                if (cantidades.containsKey(item.getId())) {
+
+                        throw new ConflictoException(
+                                "El carrito contiene productos duplicados");
+                }
+
+                cantidades.put(item.getId(), item.getCantidad());
+                }
+
+                return cantidades;
+        }
+
+        // Obtener una orden existente
+        private Orden obtenerOrden(String codigo) {
+
+                return ordenRepository.findByCodigo(codigo)
+                        .orElseThrow(() ->
+                                new RecursoNoEncontradoException(
+                                        "Orden no encontrada: " + codigo));
+        }
+
+        // Obtener los detalles asociados a una orden
+        private OrdenResponseDTO convertirDTO(Orden orden) {
+
+                List<DetalleOrden> detalles =
+                        detalleOrdenRepository.findByOrden_Id(
+                                orden.getId());
+
+                return convertirDTO(orden, detalles);
+        }
+
+        // Convertir la orden y sus detalles a DTO
+        private OrdenResponseDTO convertirDTO(
+                Orden orden, List<DetalleOrden> detalles) {
+
+                ClienteResponseDTO cliente = new ClienteResponseDTO(
+                        orden.getNombreCliente(),
+                        orden.getEmailCliente(),
+                        orden.getTelefonoCliente()
         );
 
         EnvioResponseDTO envio = new EnvioResponseDTO(

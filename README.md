@@ -257,3 +257,66 @@ complementadas con pruebas manuales mediante Postman y
 consultas SQL directamente en MySQL.
 
 Resultado: 36 pruebas aprobadas, sin fallos ni errores.
+
+## Seguridad e integración JWT
+
+El microservicio `ms-tienda` utiliza Spring Security y OAuth2 Resource Server para validar los tokens JWT emitidos por `ms-auth`.
+
+### Configuración de seguridad
+
+- Autenticación mediante Bearer Token.
+- Firma de tokens mediante el algoritmo HS256.
+- Validación de firma, emisor y expiración.
+- Clave secreta compartida mediante la variable de entorno `JWT_SECRET`.
+- Sesiones sin estado (Stateless).
+- Autorización basada en roles.
+- Configuración CORS para permitir la comunicación con el frontend React.
+
+### Permisos por rol
+
+| Funcionalidad | Público | CLIENTE | VENDEDOR | ADMIN |
+|---|---|---|---|---|
+| Consultar productos y categorías | Sí | Sí | Sí | Sí |
+| Gestionar productos y categorías | No | No | No | Sí |
+| Registrar compras | No | Sí | No | No |
+| Consultar historial propio | No | Sí | No | No |
+| Consultar todas las órdenes | No | No | Sí | Sí |
+| Consultar detalle de una orden | No | Solo propias | Sí | Sí |
+| Actualizar estado de pedidos | No | No | Sí | Sí |
+| Consultar reportes administrativos | No | No | No | Sí |
+
+### Protección de órdenes
+
+Las compras quedan asociadas al identificador del usuario autenticado, obtenido directamente del JWT.
+
+El cliente no puede proporcionar arbitrariamente el identificador del propietario de una orden. Las consultas de historial y detalle se restringen a las órdenes correspondientes al usuario autenticado.
+
+### Nuevo endpoint
+
+`GET /api/ordenes/mis-ordenes`
+
+Permite a un usuario con rol CLIENTE consultar su historial de compras.
+
+### Respuestas de seguridad
+
+- `401 Unauthorized`: autenticación ausente, inválida o expirada.
+- `403 Forbidden`: usuario autenticado sin los permisos necesarios.
+- `404 Not Found`: recurso inexistente o una orden que no pertenece al cliente autenticado.
+
+### Pruebas automatizadas
+
+Las pruebas de seguridad utilizan JUnit, Mockito, MockMvc y JWT firmados con una clave exclusiva para testing.
+
+| Clase | Cantidad de pruebas |
+|---|---:|
+| CategoriaServiceTest | 7 |
+| ProductoServiceTest | 8 |
+| OrdenServiceTest | 16 |
+| ReporteServiceTest | 10 |
+| SecurityConfigTest | 14 |
+| MsTiendaApplicationTests | 1 |
+| **Total** | **56** |
+
+Las pruebas verifican reglas de negocio, inventario, compras, reportes, autenticación, autorización por roles, expiración de tokens, consultas de órdenes y configuración CORS.
+
+Las pruebas HTTP de seguridad utilizan servicios simulados, mientras que las pruebas unitarias verifican la lógica de negocio de forma independiente.
