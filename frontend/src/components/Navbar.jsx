@@ -9,11 +9,12 @@ function Navbar() {
   const { cantidadTotal } = useCarrito();
 
   const {
-    usuario,
-    esAdministrador,
-    esVendedor,
-    logout
-  } = useAuth();
+  usuario,
+  esAdministrador,
+  esVendedor,
+  esCliente,
+  logout
+} = useAuth();
 
   const { categorias } = useCatalogo();
 
@@ -88,7 +89,14 @@ function Navbar() {
                   </Link>
                 )}
 
+                {esCliente && (
+                  <Link to="/mis-ordenes">
+                    Mis compras
+                  </Link>
+                )}
+
                 <span>Hola, {usuario.nombre}</span>
+
 
                 <span>|</span>
 

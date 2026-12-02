@@ -19,7 +19,9 @@ const archivos = [
   "ordenes.spec.js",
   "apiTienda.spec.js",
   "catalogo.spec.js",
-  "auth.spec.js"
+  "auth.spec.js",
+  "ordenesApi.spec.js",
+  "apiTiendaAuth.spec.js"
 ];
 
 // Instrumenta los servicios para medir su cobertura.

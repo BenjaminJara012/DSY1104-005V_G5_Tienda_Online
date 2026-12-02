@@ -3,7 +3,8 @@
 import {
   Routes,
   Route,
-  Navigate
+  Navigate,
+  useLocation
 } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -15,7 +16,8 @@ import Carrito from "./pages/tienda/Carrito";
 import Categorias from "./pages/tienda/Categorias";
 import Ofertas from "./pages/tienda/Ofertas";
 import Busqueda from "./pages/tienda/Busqueda";
-//import Checkout from "./pages/tienda/Checkout";
+import Checkout from "./pages/tienda/Checkout";
+import MisOrdenes from "./pages/tienda/MisOrdenes";
 import PagoExitoso from "./pages/tienda/PagoExitoso";
 import PagoError from "./pages/tienda/PagoError";
 
@@ -40,6 +42,44 @@ function RutaVendedor({ children }) {
   return esVendedor ? children : <Navigate to="/login" replace />;
 }
 
+// Solo permite acceder a clientes autenticados.
+function RutaCliente({ children }) {
+  const {
+    esCliente,
+    estaAutenticado,
+    cargando
+  } = useAuth();
+
+  const location = useLocation();
+
+  if (cargando) {
+    return (
+      <p className="container py-5">
+        Cargando...
+      </p>
+    );
+  }
+
+  if (!estaAutenticado) {
+    const desde = location.pathname === "/checkout"
+      ? "/checkout"
+      : "/mis-ordenes";
+
+    return (
+      <Navigate
+        to="/login"
+        state={{ desde }}
+        replace
+      />
+    );
+  }
+
+  if (!esCliente) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
 function ContenidoApp() {
   return (
     <>
@@ -67,26 +107,42 @@ function ContenidoApp() {
 
         <Route path="/ofertas" element={<Ofertas />} />
         <Route path="/buscar" element={<Busqueda />} />
-        {/* Checkout pendiente de integración con el backend */}
+        {/* Rutas protegidas del cliente */}
         <Route
           path="/checkout"
           element={
-            <main className="container py-5 text-center">
-              <h2>Checkout en integración</h2>
-              <p>
-                Estamos conectando el sistema de compras
-                con el servidor.
-              </p>
-            </main>
+            <RutaCliente>
+              <Checkout />
+            </RutaCliente>
           }
         />
 
         <Route
           path="/pago-exitoso/:id"
-          element={<PagoExitoso />}
+          element={
+            <RutaCliente>
+              <PagoExitoso />
+            </RutaCliente>
+          }
         />
 
-        <Route path="/pago-error" element={<PagoError />} />
+        <Route
+          path="/pago-error"
+          element={
+            <RutaCliente>
+              <PagoError />
+            </RutaCliente>
+          }
+        />
+
+        <Route
+          path="/mis-ordenes"
+          element={
+            <RutaCliente>
+              <MisOrdenes />
+            </RutaCliente>
+          }
+        />
 
         {/* Inicio de sesión */}
         <Route path="/login" element={<Login />} />

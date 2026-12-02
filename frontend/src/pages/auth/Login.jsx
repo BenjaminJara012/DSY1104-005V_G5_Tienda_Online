@@ -1,24 +1,46 @@
 ﻿import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useLocation
+} from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 
-function destino(rol) {
+function destino(rol, desde) {
   if (rol === "ADMIN") return "/admin";
+
   if (rol === "VENDEDOR") return "/vendedor";
+
+  if (rol === "CLIENTE") {
+    if (desde === "/checkout") return "/checkout";
+
+    if (desde === "/mis-ordenes") return "/mis-ordenes";
+  }
+
   return "/";
 }
 
 export default function Login() {
   const { login, usuario, cargando } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const desde = location.state?.desde;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  if (cargando) return <p className="container py-5">Cargando...</p>;
-  if (usuario) return <Navigate to={destino(usuario.rol)} replace />;
+    if (cargando) return <p className="container py-5">Cargando...</p>;
+    if (usuario) {
+    return (
+      <Navigate
+        to={destino(usuario.rol, desde)}
+        replace
+      />
+    );
+  }
 
   async function ingresar(e) {
     e.preventDefault();
@@ -27,7 +49,7 @@ export default function Login() {
 
     try {
       const u = await login(email, password);
-      navigate(destino(u.rol), { replace: true });
+      navigate(destino(u.rol, desde), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

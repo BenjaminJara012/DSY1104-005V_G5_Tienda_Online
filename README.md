@@ -8,7 +8,7 @@ Para esta evaluación se incorpora una arquitectura basada en microservicios uti
 |---|---|---|
 | Frontend | React + Vite | 5173 |
 | ms-tienda | Spring Boot | 8085 |
-| ms-auth (planificado) | Spring Boot | 8086 |
+| ms-auth | Spring Boot | 8086 |
 | Base de datos | MySQL 8.4 | 3307 |
 
 ### Requisitos previos
@@ -50,9 +50,11 @@ cd backend/ms-tienda
 
 Configurar la variable de entorno:
 
-```powershell
 $env:TIENDA_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Contraseña de tienda_user" -AsSecureString)).Password
-```
+
+$env:JWT_SECRET = [System.Net.NetworkCredential]::new("", (Read-Host "Clave JWT compartida" -AsSecureString)).Password
+
+.\mvnw.cmd spring-boot:run
 
 Ingresar la contraseña definida en el archivo `.env` y ejecutar:
 
@@ -227,6 +229,65 @@ MySQL debe estar disponible y la variable `TIENDA_DB_PASSWORD` debe estar config
 
 Las pruebas unitarias se complementan con verificaciones manuales de persistencia, transacciones y concurrencia sobre MySQL.
 
+
+### Ejecutar ms-auth
+
+Desde una terminal independiente, acceder al microservicio:
+
+```powershell
+cd backend/ms-auth
+```
+
+Configurar las variables de entorno para utilizar MySQL:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "mysql"
+$env:DB_URL = "jdbc:mysql://localhost:3307/auth_db"
+$env:DB_USER = "auth_user"
+
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Contraseña de auth_user" -AsSecureString)).Password
+
+$env:JWT_SECRET = [System.Net.NetworkCredential]::new("", (Read-Host "Clave JWT compartida" -AsSecureString)).Password
+
+$env:DEMO_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Contraseña de usuarios demo" -AsSecureString)).Password
+
+.\mvnw.cmd spring-boot:run
+```
+
+El microservicio estará disponible en http://localhost:8086.
+
+Ambos microservicios deben utilizar la misma clave JWT,
+codificada en Base64 y con al menos 32 bytes de longitud
+una vez decodificada.
+
+### Usuarios de demostración
+
+| Correo electrónico | Rol |
+|---|---|
+| admin@ejemplo.cl | ADMIN |
+| vendedor@ejemplo.cl | VENDEDOR |
+| cliente@ejemplo.cl | CLIENTE |
+
+Los usuarios de demostración se inicializan cuando no existen
+en la base de datos.
+
+La contraseña inicial corresponde a la variable DEMO_PASSWORD.
+Modificar esta variable no cambia las contraseñas de usuarios
+previamente registrados.
+
+### Autenticación
+
+El microservicio ms-auth administra la autenticación de usuarios,
+la emisión de tokens JWT y la renovación de sesiones.
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | /api/v1/auth/login | Iniciar sesión |
+| POST | /api/v1/auth/refresh | Renovar tokens |
+| POST | /api/v1/auth/logout | Revocar refresh token |
+| GET | /api/v1/auth/me | Consultar usuario autenticado |
+
+
 ### Consideraciones pendientes
 
 Los endpoints se encuentran disponibles para pruebas locales de desarrollo. La autenticación JWT y la autorización por roles se incorporarán durante la integración con `ms-auth`.
@@ -361,23 +422,68 @@ npm install
 npm run dev
 ```
 
+
 ### Pruebas automatizadas del frontend
 
-El proyecto utiliza Jasmine, Karma, Vitest y React Testing Library.
+El proyecto utiliza Jasmine, Karma, Vitest y React Testing Library
+para verificar los servicios JavaScript y componentes React.
 
-| Herramienta | Pruebas aprobadas |
+| Herramienta o módulo | Pruebas aprobadas |
 |---|---:|
-| Jasmine y Karma | 56 |
+| Jasmine/Karma | 82 |
 | Vitest - Administración | 5 |
 | Vitest - Catálogo y carrito | 8 |
-| Total | 69 |
+| Vitest - Checkout | 8 |
+| Vitest - Historial de compras | 3 |
+| Vitest - Comprobante de compra | 3 |
+| **Total frontend** | **109** |
 
-Para ejecutar las pruebas:
+Para ejecutar las pruebas desde la carpeta frontend:
 
-```bash
-npm test
-npx vitest run src/tests/admin.test.jsx src/tests/catalogo.test.jsx
+```powershell
+npm.cmd test
+npx.cmd vitest run src/tests
 ```
+
+Para verificar la compilación de producción:
+
+```powershell
+npm.cmd run build
+```
+
+### Cobertura de servicios JavaScript
+
+| Métrica | Cobertura | Elementos cubiertos |
+|---|---:|---:|
+| Sentencias | 79,21 % | 202/255 |
+| Ramas | 75,44 % | 126/167 |
+| Funciones | 87,87 % | 58/66 |
+| Líneas | 80,40 % | 201/250 |
+
+El informe HTML de cobertura se genera en:
+
+`frontend/coverage/html/index.html`
+
+La cobertura corresponde a los servicios JavaScript instrumentados
+mediante Jasmine/Karma y no representa la totalidad del código React.
+
+Las pruebas automatizadas utilizan respuestas HTTP y dependencias
+simuladas. Las pruebas manuales complementan estas verificaciones
+mediante la comunicación real entre React, Spring Boot y MySQL.
+
+### Resumen de pruebas automatizadas
+
+| Módulo | Último resultado registrado |
+|---|---:|
+| Backend ms-tienda | 56 |
+| Backend ms-auth | 10 |
+| Frontend Jasmine/Karma | 82 |
+| Frontend Vitest | 27 |
+| **Total** | **175** |
+
+Los resultados corresponden a las últimas ejecuciones registradas
+de cada módulo.
+
 
 ### Cobertura de servicios JavaScript
 
@@ -392,8 +498,95 @@ El informe HTML de cobertura se genera en `frontend/coverage/html/index.html`.
 
 Las pruebas automatizadas de comunicación HTTP utilizan respuestas simuladas, mientras que las pruebas manuales verifican la comunicación real entre React, Spring Boot y MySQL.
 
+
+## Integración del checkout y las órdenes de compra
+
+El frontend permite realizar compras autenticadas mediante
+la API REST de ms-tienda, utilizando los tokens JWT emitidos
+por ms-auth.
+
+### Funcionalidades implementadas
+
+- Protección de rutas exclusivas para clientes autenticados.
+- Redirección al checkout después de iniciar sesión.
+- Autocompletado de datos del cliente.
+- Validación de formularios de compra.
+- Simulación de pagos aprobados y rechazados.
+- Registro de órdenes y detalles de compra en MySQL.
+- Cálculo definitivo de precios y descuentos desde el backend.
+- Actualización automática del inventario después de una compra.
+- Historial de compras asociado al usuario autenticado.
+- Consulta de comprobantes mediante el código de la orden.
+- Manejo de errores de conexión y disponibilidad de productos.
+- Prevención de solicitudes simultáneas desde el checkout.
+
+### Arquitectura de integración
+
+- `apiTienda.js`: centraliza solicitudes públicas y autenticadas,
+  encabezados HTTP, errores y renovación de tokens.
+- `ordenesApiService.js`: administra las solicitudes de compras,
+  historial, consulta de órdenes y actualización de estados.
+- `authService.js`: administra el inicio, renovación y cierre
+  de sesiones.
+- `AuthContext.jsx`: sincroniza el estado de autenticación
+  con los cambios de sesión.
+- `Checkout.jsx`: administra el formulario y confirmación de compra.
+- `MisOrdenes.jsx`: presenta el historial del cliente autenticado.
+- `PagoExitoso.jsx`: consulta y presenta el comprobante de compra.
+
+### Gestión de sesiones
+
+Las solicitudes protegidas incluyen el JWT mediante el encabezado
+Authorization Bearer.
+
+Ante una respuesta HTTP 401, el frontend intenta renovar el token
+y repetir la solicitud una única vez.
+
+Si el refresh token es rechazado definitivamente, se elimina
+la sesión almacenada y se actualiza el contexto de autenticación.
+
+Los errores temporales de conexión no eliminan automáticamente
+la sesión del usuario.
+
+### Flujo de compra
+
+1. El cliente selecciona productos desde el catálogo.
+2. El carrito sincroniza precios y cantidades disponibles.
+3. El cliente inicia sesión y completa el formulario.
+4. Se selecciona el resultado del pago simulado.
+5. Si el pago es aprobado, se envía la solicitud a ms-tienda.
+6. El backend valida los productos, calcula los totales y
+   registra la compra mediante una transacción.
+7. El inventario se actualiza automáticamente.
+8. El frontend vacía el carrito y presenta el comprobante.
+9. La compra queda disponible en el historial del cliente.
+
+### Consideraciones y limitaciones
+
+- El sistema no realiza cobros reales.
+- El carrito conserva su persistencia local.
+- Las órdenes y el inventario se almacenan en MySQL.
+- Las órdenes anteriores a la integración JWT que no tienen
+  propietario asociado no aparecen en el historial del cliente.
+- Ante una respuesta de compra incierta, se bloquean nuevos
+  intentos en el formulario y se solicita revisar el historial.
+- La prevención de solicitudes simultáneas en React no
+  constituye un mecanismo de idempotencia en el backend.
+
 ### Estado de integración
 
-El catálogo público se encuentra integrado con el backend. El carrito conserva su persistencia local y sincroniza sus datos con el catálogo.
+| Módulo | Estado |
+|---|---|
+| Autenticación JWT | Implementado |
+| Catálogo público | Integrado |
+| Categorías y búsqueda | Integrado |
+| Carrito de compras | Integrado |
+| Checkout | Integrado |
+| Historial de compras | Integrado |
+| Comprobante de compra | Integrado |
+| API de reportes administrativos | Implementado |
+| Integración completa del panel administrativo | Pendiente |
+| Gráficos de ventas | Pendiente |
 
-La integración del checkout, las órdenes de compra y el panel administrativo con la API REST se realizará en las siguientes etapas del desarrollo.
+La siguiente etapa contempla la integración del panel administrativo
+con los servicios REST de productos, categorías, órdenes y reportes.
