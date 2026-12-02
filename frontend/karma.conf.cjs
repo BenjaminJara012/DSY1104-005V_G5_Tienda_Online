@@ -16,10 +16,6 @@
     watched: false
   },
   {
-    pattern: "tests/.karma/ordenes.bundle.js",
-    watched: false
-  },
-  {
     pattern: "tests/.karma/apiTienda.bundle.js",
     watched: false
   },
@@ -36,7 +32,15 @@
     watched: false
   },
   {
-    pattern: "tests/.karma/apiTiendaAuth.bundle.js",
+  pattern: "tests/.karma/apiTiendaAuth.bundle.js",
+  watched: false
+  },
+  {
+    pattern: "tests/.karma/adminApi.bundle.js",
+    watched: false
+  },
+  {
+    pattern: "tests/.karma/reportesApi.bundle.js",
     watched: false
   }
 ],

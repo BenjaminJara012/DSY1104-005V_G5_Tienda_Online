@@ -104,6 +104,21 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
+                        // Listado administrativo de productos activos e inactivos.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/productos/todos"
+                        ).hasRole("ADMIN")
+
+                        // Catálogo público.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/productos",
+                                "/api/productos/**",
+                                "/api/categorias",
+                                "/api/categorias/**"
+                        ).permitAll()
+
                         // Catálogo público.
                         .requestMatchers(
                                 HttpMethod.GET,
@@ -203,4 +218,5 @@ public class SecurityConfig {
 
         return source;
     }
+
 }

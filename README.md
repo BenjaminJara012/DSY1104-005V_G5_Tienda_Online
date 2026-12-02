@@ -1,246 +1,211 @@
-## Evaluación Parcial 3 — Implementación Backend
+# Relatos & Páginas — Evaluación Parcial 3
 
-Para esta evaluación se incorpora una arquitectura basada en microservicios utilizando Spring Boot y MySQL, manteniendo el frontend desarrollado en React durante las evaluaciones anteriores.
+## Descripción del proyecto
 
-### Arquitectura del proyecto
+Relatos & Páginas es una aplicación web de comercio electrónico orientada a la venta de libros, desarrollada para la asignatura Desarrollo Fullstack II (DSY1104) de Duoc UC.
 
-| Componente | Tecnología | Puerto |
-|---|---|---|
-| Frontend | React + Vite | 5173 |
-| ms-tienda | Spring Boot | 8085 |
-| ms-auth | Spring Boot | 8086 |
-| Base de datos | MySQL 8.4 | 3307 |
+El proyecto integra una aplicación frontend desarrollada con React y dos microservicios REST desarrollados con Spring Boot, utilizando MySQL como sistema de persistencia y JWT como mecanismo de autenticación y autorización.
 
-### Requisitos previos
+## 1. Funcionalidades
 
-- Java 21.
+### Cliente
+
+- Visualización del catálogo de libros.
+- Navegación por categorías.
+- Búsqueda de productos.
+- Visualización de ofertas y descuentos.
+- Consulta del detalle de productos.
+- Gestión del carrito de compras.
+- Sincronización de precios y disponibilidad de stock.
+- Autenticación de usuarios.
+- Checkout con simulación de pagos.
+- Historial personal de compras.
+- Visualización de comprobantes de compra.
+
+### Administrador
+
+- Dashboard con indicadores generales del negocio.
+- Creación y edición de productos.
+- Desactivación y reactivación de productos.
+- Gestión de categorías.
+- Consulta de órdenes y comprobantes.
+- Actualización de estados de pedidos.
+- Visualización de usuarios de demostración.
+- Reportes estadísticos y gráficos dinámicos.
+- Alertas de inventario con stock bajo.
+
+### Vendedor
+
+- Consulta de productos activos.
+- Visualización de precios y stock.
+- Consulta de órdenes registradas.
+- Visualización de totales y estados de pedidos.
+- Actualización manual de los listados.
+
+## 2. Arquitectura del sistema
+
+El proyecto utiliza una arquitectura distribuida basada en dos microservicios independientes.
+
+| Componente | Responsabilidad | Puerto |
+|---|---|---:|
+| Frontend | Interfaz de usuario y consumo de APIs | 5173 |
+| ms-tienda | Catálogo, inventario, compras y reportes | 8085 |
+| ms-auth | Autenticación, usuarios, roles y JWT | 8086 |
+| MySQL | Persistencia de datos | 3307 |
+
+Cada microservicio utiliza una base de datos independiente dentro de la instancia MySQL:
+
+- tienda_db: productos, categorías, órdenes y detalles de compra.
+- auth_db: usuarios y sesiones de autenticación.
+
+Los microservicios utilizan una clave JWT compartida para permitir la validación de los tokens emitidos por ms-auth.
+
+## 3. Tecnologías utilizadas
+
+### Frontend
+
+- React.
+- Vite.
+- React Router.
+- Bootstrap.
+- Recharts.
+- Context API.
+- LocalStorage.
+
+### Backend
+
+- Java 21 para ms-tienda.
+- Java 17 para ms-auth.
+- Spring Boot.
+- Spring Data JPA.
+- Spring Security.
+- OAuth2 Resource Server.
+- JWT.
+- BCrypt.
+- Jakarta Validation.
+- Lombok.
+- Maven.
+
+### Base de datos e infraestructura
+
+- MySQL 8.4.
+- Docker.
+- Docker Compose.
+- H2 para pruebas automatizadas.
+
+### Pruebas y control de versiones
+
+- JUnit 5.
+- Mockito.
+- MockMvc.
+- Jasmine.
+- Karma.
+- Istanbul.
+- Vitest.
+- React Testing Library.
+- Git y GitHub.
+
+## 4. Requisitos previos
+
+- JDK 21.
 - Docker Desktop.
-- Node.js y npm.
+- Node.js y npm compatibles con la versión de Vite utilizada.
 - Git.
+- PowerShell para ejecutar los comandos de esta documentación.
 
-### Configuración de la base de datos
+Los microservicios incluyen Maven Wrapper, por lo que no es necesario instalar Maven globalmente.
 
-Desde la raíz del repositorio, copiar el archivo de ejemplo:
+## 5. Instalación y configuración
+
+### 5.1. Clonar el repositorio
+
+```powershell
+git clone https://github.com/BenjaminJara012/DSY1104-005V_G5_Tienda_Online.git
+cd DSY1104-005V_G5_Tienda_Online
+```
+
+Utilizar la rama que contiene la integración correspondiente a la Evaluación Parcial 3.
+
+### 5.2. Configurar MySQL
+
+Desde la raíz del repositorio:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Configurar las contraseñas correspondientes en el archivo `.env`.
+Configurar las siguientes variables en el archivo .env:
 
-- `MYSQL_ROOT_PASSWORD`: contraseña del administrador de MySQL.
-- `TIENDA_DB_PASSWORD`: contraseña del usuario de ms-tienda.
-- `AUTH_DB_PASSWORD`: contraseña del usuario de ms-auth (opcional durante la configuración inicial).
+- MYSQL_ROOT_PASSWORD: contraseña del administrador de MySQL.
+- TIENDA_DB_PASSWORD: contraseña del usuario tienda_user.
+- AUTH_DB_PASSWORD: contraseña del usuario auth_user.
 
-Las contraseñas de los microservicios deben utilizar letras, números o los caracteres `._@!-`.
+Las contraseñas de los microservicios deben utilizar letras, números o los caracteres permitidos por los scripts de inicialización: `._@!-`.
 
-Levantar el contenedor:
+Iniciar el contenedor:
 
 ```powershell
 docker compose up -d
+docker compose ps
 ```
 
-Durante la primera inicialización se crearán automáticamente las bases de datos `tienda_db` y `auth_db`, junto con los usuarios configurados y sus respectivos permisos.
+Durante la primera inicialización se crean las bases de datos y los usuarios correspondientes, con permisos independientes.
 
-### Ejecutar ms-tienda
+La conexión desde los microservicios se realiza mediante el puerto 3307 del equipo anfitrión.
+
+### 5.3. Configurar la clave JWT
+
+Ambos microservicios deben utilizar la misma clave JWT, codificada en Base64 y con una longitud mínima de 32 bytes una vez decodificada.
+
+Para generar una clave local desde PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+Conservar la clave de manera privada y utilizarla en ambos microservicios.
+
+No publicar contraseñas, claves JWT ni archivos .env con credenciales reales en GitHub.
+
+### 5.4. Ejecutar ms-tienda
+
+Desde una terminal independiente:
 
 ```powershell
 cd backend/ms-tienda
-```
-
-Configurar la variable de entorno:
 
 $env:TIENDA_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Contraseña de tienda_user" -AsSecureString)).Password
 
 $env:JWT_SECRET = [System.Net.NetworkCredential]::new("", (Read-Host "Clave JWT compartida" -AsSecureString)).Password
 
-.\mvnw.cmd spring-boot:run
-
-Ingresar la contraseña definida en el archivo `.env` y ejecutar:
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-El microservicio estará disponible en http://localhost:8085.
-
-### Consideraciones
-
-- Cada integrante utiliza sus propias credenciales locales.
-- El archivo `.env` no debe subirse al repositorio.
-- Los scripts de inicialización se ejecutan automáticamente al crear un volumen nuevo de MySQL.
-- Modificar las contraseñas del archivo `.env` no modifica las credenciales de usuarios existentes en MySQL.
-- Si ms-auth se configura después de inicializar MySQL, será necesario crear o actualizar su usuario manualmente.
-- No ejecutar `docker compose down -v` si se desea conservar la información almacenada.
-
-## API REST — Microservicio de tienda
-
-El microservicio `ms-tienda` administra el catálogo de productos y categorías de Relatos & Páginas, utilizando Spring Boot, Spring Data JPA y MySQL.
-
-**URL base:** `http://localhost:8085/api`
-
-### Endpoints de categorías
-
-| Método | Endpoint | Descripción |
-|---|---|---|
-| GET | `/categorias` | Listar categorías |
-| GET | `/categorias/{id}` | Buscar categoría por ID |
-| POST | `/categorias` | Crear categoría |
-| PUT | `/categorias/{id}` | Actualizar categoría |
-| DELETE | `/categorias/{id}` | Eliminar categoría sin productos asociados |
-
-### Endpoints de productos
-
-| Método | Endpoint | Descripción |
-|---|---|---|
-| GET | `/productos` | Listar productos activos |
-| GET | `/productos/todos` | Listar todos los productos |
-| GET | `/productos/{id}` | Buscar producto activo |
-| POST | `/productos` | Crear producto |
-| PUT | `/productos/{id}` | Actualizar producto |
-| DELETE | `/productos/{id}` | Desactivar producto |
-| PATCH | `/productos/{id}/reactivar` | Reactivar producto |
-| GET | `/productos/categoria/{id}` | Filtrar por categoría |
-| GET | `/productos/ofertas` | Listar productos en oferta |
-| GET | `/productos/buscar?titulo=Harry` | Buscar por título |
-
-### Reglas de negocio
-
-- Validación de datos mediante Jakarta Validation.
-- Prevención de categorías duplicadas.
-- Protección de categorías con productos asociados.
-- Eliminación lógica y reactivación de productos.
-- Validación de precios, descuentos y stock.
-- Cálculo del precio final mediante BigDecimal.
-- Manejo centralizado de excepciones HTTP.
-- Separación entre entidades y respuestas de la API mediante DTOs.
-
-### Carga inicial del catálogo
-
-El microservicio dispone de una carga inicial opcional que registra tres categorías y diez libros, con diez unidades de stock por producto.
-
-Para activar la carga inicial desde PowerShell, configurar la siguiente variable antes de iniciar el microservicio:
-
-```powershell
 $env:TIENDA_CATALOGO_INICIALIZAR = "true"
+
 .\mvnw.cmd spring-boot:run
 ```
 
-La carga verifica la existencia de categorías y productos antes de registrarlos, evitando duplicados por nombre o título y conservando los datos existentes.
+URL del microservicio:
 
-Después de inicializar el catálogo, detener el microservicio y desactivar la carga:
+http://localhost:8085
+
+La carga inicial opcional registra tres categorías y diez libros de demostración, evitando duplicados por nombre o título.
+
+Después de inicializar el catálogo, se puede desactivar esta opción para las siguientes ejecuciones:
 
 ```powershell
 $env:TIENDA_CATALOGO_INICIALIZAR = "false"
 ```
 
-### Estado de seguridad
+### 5.5. Ejecutar ms-auth
 
-Actualmente los endpoints se encuentran disponibles para pruebas locales de desarrollo. La autenticación JWT y la autorización por roles se incorporarán durante la integración con `ms-auth`.
-
-## Módulo de compras e inventario
-
-El microservicio `ms-tienda` permite registrar compras, administrar órdenes y actualizar automáticamente el inventario de productos mediante transacciones de MySQL.
-
-### Endpoints de órdenes
-
-| Método | Endpoint | Descripción |
-|---|---|---|
-| POST | `/api/ordenes` | Confirmar una compra |
-| GET | `/api/ordenes` | Listar todas las órdenes |
-| GET | `/api/ordenes/{codigo}` | Consultar una orden por su código |
-| PATCH | `/api/ordenes/{codigo}/estado` | Actualizar el estado del pedido |
-
-### Reglas de negocio
-
-- Generación automática de códigos únicos para las órdenes.
-- Validación de productos existentes y activos.
-- Validación de cantidades y disponibilidad de stock.
-- Prevención de productos duplicados dentro de una compra.
-- Cálculo de precios, descuentos y subtotales desde el backend.
-- Conservación de los precios históricos de cada venta.
-- Descuento automático del inventario.
-- Uso de `@Transactional` para garantizar la atomicidad de las compras.
-- Uso de bloqueo pesimista (`PESSIMISTIC_WRITE`) para controlar modificaciones concurrentes.
-- Procesamiento de productos en orden ascendente de ID para reducir el riesgo de bloqueos mutuos.
-- Validación de las transiciones de estado de los pedidos.
-
-### Estados del pedido
-
-El flujo establecido para las órdenes es:
-
-`pendiente → preparando → enviado → entregado`
-
-No se permite retroceder ni saltar etapas del pedido.
-
-Actualmente el sistema utiliza un mecanismo de pago simulado. No existe integración con una plataforma de pagos real.
-
-### Pruebas manuales de compras
-
-Se realizaron pruebas mediante Postman, PowerShell y consultas directas a MySQL para comprobar:
-
-- Registro exitoso de compras.
-- Persistencia de órdenes y detalles.
-- Cálculo de descuentos y totales.
-- Actualización automática de inventario.
-- Rechazo de compras con stock insuficiente.
-- Validación de solicitudes incorrectas.
-- Rollback ante compras fallidas.
-- Actualización y validación de estados.
-- Control de inventario ante solicitudes concurrentes.
-
-En la prueba de concurrencia, dos solicitudes intentaron adquirir cinco unidades de un producto con ocho unidades disponibles. Una solicitud obtuvo HTTP 201 y la otra HTTP 409, conservando un stock final de tres unidades.
-
-## Pruebas automatizadas
-
-El proyecto utiliza JUnit 5 y Mockito para comprobar la lógica de negocio de los servicios, además de una prueba de carga del contexto de Spring Boot.
-
-
-| Archivo | Pruebas aprobadas |
-|---|---:|
-| CategoriaServiceTest | 7 |
-| ProductoServiceTest | 8 |
-| OrdenServiceTest | 10 |
-| ReporteServiceTest | 10 |
-| MsTiendaApplicationTests | 1 |
-| **Total** | **36** |
-
-Para ejecutar todas las pruebas desde `backend/ms-tienda`:
-
-```powershell
-.\mvnw.cmd test
-```
-
-Para ejecutar exclusivamente las pruebas de órdenes:
-
-```powershell
-.\mvnw.cmd "-Dtest=OrdenServiceTest" test
-```
-
-Para ejecutar todas las pruebas unitarias de los servicios:
-
-```powershell
-.\mvnw.cmd "-Dtest=CategoriaServiceTest,ProductoServiceTest,OrdenServiceTest" test
-```
-
-MySQL debe estar disponible y la variable `TIENDA_DB_PASSWORD` debe estar configurada para ejecutar la prueba de contexto de Spring Boot.
-
-**Último resultado:** 26 pruebas ejecutadas, 0 fallos, 0 errores y 0 pruebas omitidas.
-
-Las pruebas unitarias se complementan con verificaciones manuales de persistencia, transacciones y concurrencia sobre MySQL.
-
-
-### Ejecutar ms-auth
-
-Desde una terminal independiente, acceder al microservicio:
+Desde otra terminal, partiendo de la raíz del repositorio:
 
 ```powershell
 cd backend/ms-auth
-```
 
-Configurar las variables de entorno para utilizar MySQL:
-
-```powershell
 $env:SPRING_PROFILES_ACTIVE = "mysql"
 $env:DB_URL = "jdbc:mysql://localhost:3307/auth_db"
 $env:DB_USER = "auth_user"
@@ -254,13 +219,36 @@ $env:DEMO_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Contras
 .\mvnw.cmd spring-boot:run
 ```
 
-El microservicio estará disponible en http://localhost:8086.
+URL del microservicio:
 
-Ambos microservicios deben utilizar la misma clave JWT,
-codificada en Base64 y con al menos 32 bytes de longitud
-una vez decodificada.
+http://localhost:8086
 
-### Usuarios de demostración
+### 5.6. Ejecutar el frontend
+
+Desde una tercera terminal:
+
+```powershell
+cd frontend
+npm.cmd ci
+```
+
+Crear el archivo .env.local dentro de frontend, utilizando .env.example como referencia.
+
+```env
+VITE_TIENDA_API_URL=http://localhost:8085/api
+```
+
+Iniciar la aplicación:
+
+```powershell
+npm.cmd run dev
+```
+
+Acceder desde el navegador a:
+
+http://localhost:5173
+
+## 6. Usuarios de demostración
 
 | Correo electrónico | Rol |
 |---|---|
@@ -268,325 +256,348 @@ una vez decodificada.
 | vendedor@ejemplo.cl | VENDEDOR |
 | cliente@ejemplo.cl | CLIENTE |
 
-Los usuarios de demostración se inicializan cuando no existen
-en la base de datos.
+La contraseña inicial de los usuarios corresponde al valor configurado en DEMO_PASSWORD.
 
-La contraseña inicial corresponde a la variable DEMO_PASSWORD.
-Modificar esta variable no cambia las contraseñas de usuarios
-previamente registrados.
+Los usuarios se crean cuando no existen en la base de datos. Modificar esta variable posteriormente no modifica las contraseñas de los usuarios existentes.
 
-### Autenticación
+## 7. API REST — ms-tienda
 
-El microservicio ms-auth administra la autenticación de usuarios,
-la emisión de tokens JWT y la renovación de sesiones.
+URL base: http://localhost:8085/api
+
+### Productos
+
+| Método | Endpoint | Permiso |
+|---|---|---|
+| GET | /productos | Público |
+| GET | /productos/todos | ADMIN |
+| GET | /productos/{id} | Público |
+| GET | /productos/categoria/{id} | Público |
+| GET | /productos/ofertas | Público |
+| GET | /productos/buscar?titulo=Harry | Público |
+| POST | /productos | ADMIN |
+| PUT | /productos/{id} | ADMIN |
+| DELETE | /productos/{id} | ADMIN |
+| PATCH | /productos/{id}/reactivar | ADMIN |
+
+### Categorías
+
+| Método | Endpoint | Permiso |
+|---|---|---|
+| GET | /categorias | Público |
+| GET | /categorias/{id} | Público |
+| POST | /categorias | ADMIN |
+| PUT | /categorias/{id} | ADMIN |
+| DELETE | /categorias/{id} | ADMIN |
+
+### Órdenes
+
+| Método | Endpoint | Permiso |
+|---|---|---|
+| POST | /ordenes | CLIENTE |
+| GET | /ordenes | ADMIN, VENDEDOR |
+| GET | /ordenes/mis-ordenes | CLIENTE |
+| GET | /ordenes/{codigo} | ADMIN, VENDEDOR, CLIENTE propietario |
+| PATCH | /ordenes/{codigo}/estado | ADMIN, VENDEDOR |
+
+### Reportes
+
+Todos los endpoints de reportes requieren el rol ADMIN.
 
 | Método | Endpoint | Descripción |
 |---|---|---|
-| POST | /api/v1/auth/login | Iniciar sesión |
-| POST | /api/v1/auth/refresh | Renovar tokens |
-| POST | /api/v1/auth/logout | Revocar refresh token |
-| GET | /api/v1/auth/me | Consultar usuario autenticado |
+| GET | /reportes/resumen | Indicadores generales |
+| GET | /reportes/productos-mas-vendidos | Ranking de productos |
+| GET | /reportes/ventas-por-categoria | Ventas por categoría |
+| GET | /reportes/ventas-mensuales?anio=2026 | Ventas mensuales |
+| GET | /reportes/ventas-por-temporada?anio=2026 | Ventas por temporada |
+| GET | /reportes/stock-bajo | Alertas de inventario |
 
+## 8. API REST — ms-auth
 
-### Consideraciones pendientes
+URL base: http://localhost:8086/api/v1/auth
 
-Los endpoints se encuentran disponibles para pruebas locales de desarrollo. La autenticación JWT y la autorización por roles se incorporarán durante la integración con `ms-auth`.
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | /login | Iniciar sesión |
+| POST | /refresh | Renovar tokens |
+| POST | /logout | Revocar refresh token |
+| GET | /me | Consultar usuario autenticado |
 
-## Módulo de reportes y estadísticas
+## 9. Seguridad
 
-El microservicio ms-tienda proporciona información estadística
-para el panel administrativo de Relatos & Páginas, utilizando
-los datos persistidos en MySQL.
+El sistema utiliza autenticación mediante JWT y autorización basada en roles.
 
-### Funcionalidades implementadas
-
-- Resumen general de ingresos y órdenes aprobadas.
-- Cantidad total de unidades vendidas.
-- Ranking de productos más vendidos.
-- Ventas agrupadas por categoría.
-- Ventas mensuales por año.
-- Ventas por temporada: verano, otoño, invierno y primavera.
-- Cantidad de productos activos.
-- Alertas de inventario con stock igual o inferior a 5 unidades.
-- Procesamiento de fechas según la zona horaria America/Santiago.
-
-Los indicadores de ventas consideran únicamente órdenes con
-estado de pago aprobado.
-
-Las pruebas fueron implementadas utilizando JUnit y Mockito,
-complementadas con pruebas manuales mediante Postman y
-consultas SQL directamente en MySQL.
-
-Resultado: 36 pruebas aprobadas, sin fallos ni errores.
-
-## Seguridad e integración JWT
-
-El microservicio `ms-tienda` utiliza Spring Security y OAuth2 Resource Server para validar los tokens JWT emitidos por `ms-auth`.
-
-### Configuración de seguridad
-
-- Autenticación mediante Bearer Token.
-- Firma de tokens mediante el algoritmo HS256.
+- Firma de tokens mediante HS256.
 - Validación de firma, emisor y expiración.
-- Clave secreta compartida mediante la variable de entorno `JWT_SECRET`.
-- Sesiones sin estado (Stateless).
-- Autorización basada en roles.
-- Configuración CORS para permitir la comunicación con el frontend React.
+- Contraseñas almacenadas mediante BCrypt.
+- Configuración de seguridad sin estado.
+- Protección de endpoints mediante Spring Security.
+- Protección de rutas en React.
+- Configuración CORS para la comunicación entre frontend y backend.
+- Renovación de tokens de acceso.
+- Reintento único de solicitudes protegidas ante una respuesta HTTP 401.
+- Restricción del historial de compras al usuario propietario.
 
 ### Permisos por rol
 
 | Funcionalidad | Público | CLIENTE | VENDEDOR | ADMIN |
 |---|---|---|---|---|
-| Consultar productos y categorías | Sí | Sí | Sí | Sí |
-| Gestionar productos y categorías | No | No | No | Sí |
+| Consultar catálogo | Sí | Sí | Sí | Sí |
+| Gestionar catálogo | No | No | No | Sí |
+| Consultar productos inactivos | No | No | No | Sí |
 | Registrar compras | No | Sí | No | No |
 | Consultar historial propio | No | Sí | No | No |
 | Consultar todas las órdenes | No | No | Sí | Sí |
-| Consultar detalle de una orden | No | Solo propias | Sí | Sí |
-| Actualizar estado de pedidos | No | No | Sí | Sí |
-| Consultar reportes administrativos | No | No | No | Sí |
+| Actualizar estados mediante API | No | No | Sí | Sí |
+| Consultar reportes | No | No | No | Sí |
 
-### Protección de órdenes
+La interfaz del vendedor está orientada a la consulta de productos y órdenes. La actualización de estados desde la interfaz se realiza mediante el panel administrativo.
 
-Las compras quedan asociadas al identificador del usuario autenticado, obtenido directamente del JWT.
+### Respuestas HTTP
 
-El cliente no puede proporcionar arbitrariamente el identificador del propietario de una orden. Las consultas de historial y detalle se restringen a las órdenes correspondientes al usuario autenticado.
+- 200: operación exitosa.
+- 201: recurso creado.
+- 204: operación exitosa sin contenido.
+- 400: solicitud inválida.
+- 401: autenticación ausente, inválida o expirada.
+- 403: permisos insuficientes.
+- 404: recurso inexistente o no accesible para el cliente.
+- 409: conflicto con las reglas de negocio.
 
-### Nuevo endpoint
+## 10. Compras e inventario
 
-`GET /api/ordenes/mis-ordenes`
+El backend administra el registro de compras mediante transacciones de base de datos.
 
-Permite a un usuario con rol CLIENTE consultar su historial de compras.
+Las principales reglas de negocio son:
 
-### Respuestas de seguridad
+- Validación de productos activos.
+- Validación de cantidades y disponibilidad de stock.
+- Prevención de productos duplicados dentro de una solicitud.
+- Cálculo de precios y descuentos desde el backend.
+- Conservación de precios históricos.
+- Actualización automática del inventario.
+- Generación de códigos únicos para las órdenes.
+- Asociación de las compras al usuario autenticado.
+- Uso de bloqueo pesimista para controlar compras concurrentes.
+- Procesamiento de productos en orden ascendente de ID para reducir el riesgo de bloqueos mutuos.
+- Rollback ante operaciones fallidas.
 
-- `401 Unauthorized`: autenticación ausente, inválida o expirada.
-- `403 Forbidden`: usuario autenticado sin los permisos necesarios.
-- `404 Not Found`: recurso inexistente o una orden que no pertenece al cliente autenticado.
+### Flujo de compra
 
-### Pruebas automatizadas
+1. El cliente selecciona productos.
+2. El carrito sincroniza precios y disponibilidad.
+3. El cliente inicia sesión.
+4. Completa los datos del checkout.
+5. Selecciona el resultado del pago simulado.
+6. El backend valida y registra la compra aprobada.
+7. Se actualiza el inventario.
+8. Se presenta el comprobante.
+9. La orden queda disponible en el historial del cliente.
 
-Las pruebas de seguridad utilizan JUnit, Mockito, MockMvc y JWT firmados con una clave exclusiva para testing.
+### Estados del pedido
 
-| Clase | Cantidad de pruebas |
+Pendiente → Preparando → Enviado → Entregado.
+
+El backend impide retroceder o saltar etapas.
+
+## 11. Arquitectura del frontend
+
+La aplicación utiliza componentes reutilizables, contextos de React y servicios especializados para separar la presentación de la comunicación con el backend.
+
+| Archivo | Responsabilidad |
+|---|---|
+| apiTienda.js | Solicitudes HTTP, JWT y manejo de errores |
+| catalogoService.js | Consultas del catálogo |
+| ordenesApiService.js | Compras, historial y órdenes |
+| adminApiService.js | Gestión administrativa |
+| reportesApiService.js | Consultas estadísticas |
+| authService.js | Gestión de sesiones |
+| CatalogoContext.jsx | Estado compartido del catálogo |
+| CarritoContext.jsx | Estado y sincronización del carrito |
+| AuthContext.jsx | Estado de autenticación |
+
+### Componentes administrativos
+
+El panel administrativo se encuentra dividido en componentes especializados para:
+
+- Dashboard.
+- Productos.
+- Categorías.
+- Órdenes y comprobantes.
+- Reportes estadísticos.
+
+La sección de usuarios presenta las tres cuentas de demostración.
+
+El panel vendedor reutiliza los servicios HTTP del proyecto, incluyendo el manejo centralizado de errores y la renovación de JWT para solicitudes protegidas.
+
+## 12. Reportes estadísticos
+
+Los reportes utilizan información persistida en MySQL y consideran únicamente las órdenes con estado de pago aprobado para los indicadores de ventas.
+
+El panel incorpora:
+
+- Gráfico de productos más vendidos.
+- Gráfico de ventas por categoría.
+- Gráfico de ventas mensuales.
+- Gráfico de ventas por temporada.
+- Indicadores generales de ingresos, órdenes y unidades vendidas.
+- Alertas de productos activos con cinco unidades de stock o menos.
+
+Los gráficos se implementan mediante Recharts.
+
+Las consultas mensuales y por temporada permiten seleccionar el año correspondiente. El procesamiento de fechas utiliza la zona horaria America/Santiago.
+
+Las temporadas se agrupan dentro del año calendario:
+
+| Temporada | Meses |
+|---|---|
+| Verano | Diciembre, enero y febrero |
+| Otoño | Marzo, abril y mayo |
+| Invierno | Junio, julio y agosto |
+| Primavera | Septiembre, octubre y noviembre |
+
+### Optimización
+
+El módulo de reportes utiliza Lazy Loading para cargar sus componentes y dependencias cuando el usuario accede a dicha sección.
+
+Esta implementación permite separar la biblioteca de gráficos del paquete JavaScript inicial.
+
+## 13. Pruebas automatizadas
+
+El proyecto utiliza pruebas unitarias, pruebas de componentes y pruebas de seguridad para verificar el comportamiento de los distintos módulos.
+
+### Resultados generales
+
+| Módulo | Herramienta | Pruebas aprobadas |
+|---|---|---:|
+| ms-tienda | JUnit, Mockito y MockMvc | 60 |
+| ms-auth | JUnit | 10 |
+| Frontend | Jasmine y Karma | 98 |
+| Frontend | Vitest y React Testing Library | 86 |
+| **Total** | | **254** |
+
+Última validación: 254 pruebas aprobadas, sin fallos registrados.
+
+### Pruebas de ms-tienda
+
+| Clase | Pruebas aprobadas |
 |---|---:|
 | CategoriaServiceTest | 7 |
 | ProductoServiceTest | 8 |
 | OrdenServiceTest | 16 |
 | ReporteServiceTest | 10 |
-| SecurityConfigTest | 14 |
+| SecurityConfigTest | 18 |
 | MsTiendaApplicationTests | 1 |
-| **Total** | **56** |
+| **Total** | **60** |
 
-Las pruebas verifican reglas de negocio, inventario, compras, reportes, autenticación, autorización por roles, expiración de tokens, consultas de órdenes y configuración CORS.
+Las pruebas verifican reglas de negocio, inventario, compras, reportes, autenticación, autorización y carga del contexto.
 
-Las pruebas HTTP de seguridad utilizan servicios simulados, mientras que las pruebas unitarias verifican la lógica de negocio de forma independiente.
+### Ejecución de pruebas del backend
 
-## Integración del frontend con ms-tienda
+Desde backend/ms-tienda:
 
-El frontend desarrollado con React y Vite consume la API REST del microservicio de tienda, utilizando MySQL como fuente de datos del catálogo.
-
-### Funcionalidades integradas
-
-- Visualización de productos activos desde el backend.
-- Consulta del detalle de productos.
-- Categorías dinámicas.
-- Filtrado de productos por categoría, ofertas y búsqueda por título.
-- Visualización de precios, descuentos y stock.
-- Gestión del carrito utilizando los datos del catálogo.
-- Sincronización de precios y cantidades del carrito.
-- Eliminación automática de productos agotados o no disponibles del carrito.
-- Estados de carga, errores de conexión y recuperación mediante reintentos.
-
-### Arquitectura del frontend
-
-- `apiTienda.js`: centraliza las solicitudes HTTP y el manejo de errores.
-- `catalogoService.js`: define las operaciones de consulta del catálogo.
-- `CatalogoContext.jsx`: administra el estado compartido de productos y categorías.
-- `CarritoContext.jsx`: administra el carrito y su sincronización con el catálogo.
-- `ListadoProductos.jsx`: componente reutilizable para mostrar productos.
-
-### Configuración
-
-Crear un archivo `.env.local` dentro de la carpeta `frontend`, utilizando como referencia `.env.example`.
-
-```env
-VITE_TIENDA_API_URL=http://localhost:8085/api
+```powershell
+.\mvnw.cmd clean test
 ```
 
-Para ejecutar el frontend:
+Desde backend/ms-auth:
 
-```bash
-cd frontend
-npm install
-npm run dev
+```powershell
+.\mvnw.cmd clean test
 ```
 
+Las pruebas de contexto utilizan una base de datos H2 para mantener su aislamiento respecto de los datos reales de MySQL.
 
-### Pruebas automatizadas del frontend
+Los resultados de Maven Surefire se generan dentro de target/surefire-reports de cada microservicio.
 
-El proyecto utiliza Jasmine, Karma, Vitest y React Testing Library
-para verificar los servicios JavaScript y componentes React.
+### Ejecución de pruebas del frontend
 
-| Herramienta o módulo | Pruebas aprobadas |
-|---|---:|
-| Jasmine/Karma | 82 |
-| Vitest - Administración | 5 |
-| Vitest - Catálogo y carrito | 8 |
-| Vitest - Checkout | 8 |
-| Vitest - Historial de compras | 3 |
-| Vitest - Comprobante de compra | 3 |
-| **Total frontend** | **109** |
-
-Para ejecutar las pruebas desde la carpeta frontend:
+Desde frontend:
 
 ```powershell
 npm.cmd test
 npx.cmd vitest run src/tests
 ```
 
-Para verificar la compilación de producción:
+### Compilación y análisis estático
 
 ```powershell
 npm.cmd run build
+npm.cmd run lint
 ```
 
-### Cobertura de servicios JavaScript
+Última validación:
+
+- Compilación exitosa.
+- Cero errores del linter.
+- Cinco advertencias relacionadas con los contextos de React.
+
+## 14. Cobertura de código
+
+El frontend utiliza Jasmine, Karma e Istanbul para generar informes de cobertura de los servicios JavaScript.
 
 | Métrica | Cobertura | Elementos cubiertos |
 |---|---:|---:|
-| Sentencias | 79,21 % | 202/255 |
-| Ramas | 75,44 % | 126/167 |
-| Funciones | 87,87 % | 58/66 |
-| Líneas | 80,40 % | 201/250 |
+| Sentencias | 94,22 % | 212/225 |
+| Ramas | 85,62 % | 131/153 |
+| Funciones | 98,59 % | 70/71 |
+| Líneas | 95,49 % | 212/222 |
 
-El informe HTML de cobertura se genera en:
+El informe HTML se genera en:
 
 `frontend/coverage/html/index.html`
 
-La cobertura corresponde a los servicios JavaScript instrumentados
-mediante Jasmine/Karma y no representa la totalidad del código React.
+Para abrirlo desde PowerShell, dentro de frontend:
 
-Las pruebas automatizadas utilizan respuestas HTTP y dependencias
-simuladas. Las pruebas manuales complementan estas verificaciones
-mediante la comunicación real entre React, Spring Boot y MySQL.
+```powershell
+Start-Process .\coverage\html\index.html
+```
 
-### Resumen de pruebas automatizadas
+La cobertura corresponde exclusivamente a los servicios instrumentados mediante Karma y no representa la totalidad de los componentes React ni del backend.
 
-| Módulo | Último resultado registrado |
+Durante la migración se eliminó el antiguo servicio de órdenes basado en LocalStorage y sus pruebas asociadas, debido a que su funcionalidad fue reemplazada por la API REST y la persistencia en MySQL.
+
+## 15. Pruebas manuales
+
+Las pruebas automatizadas se complementan con verificaciones manuales mediante el navegador, Postman y consultas SQL.
+
+### Validación administrativa y vendedor
+
+| Módulo | Verificaciones aprobadas |
 |---|---:|
-| Backend ms-tienda | 56 |
-| Backend ms-auth | 10 |
-| Frontend Jasmine/Karma | 82 |
-| Frontend Vitest | 27 |
-| **Total** | **175** |
+| Dashboard | 10 |
+| Productos | 22 |
+| Categorías | 16 |
+| Órdenes y comprobantes | 20 |
+| Reportes estadísticos | 24 |
+| Panel vendedor | 10 |
+| **Total** | **102** |
 
-Los resultados corresponden a las últimas ejecuciones registradas
-de cada módulo.
+También se realizaron verificaciones del catálogo público, carrito, checkout, autenticación, historial de compras, persistencia y concurrencia.
 
+En una prueba de concurrencia, dos solicitudes intentaron adquirir cinco unidades de un producto con ocho unidades disponibles. Una solicitud obtuvo HTTP 201 y la otra HTTP 409, conservando un stock final de tres unidades.
 
-### Cobertura de servicios JavaScript
+## 16. Consideraciones y limitaciones
 
-| Métrica | Cobertura |
-|---|---:|
-| Sentencias | 72,57 % |
-| Ramas | 71,90 % |
-| Funciones | 82,97 % |
-| Líneas | 73,25 % |
+- El sistema utiliza pagos simulados y no realiza cobros reales.
+- Los comprobantes generados no constituyen documentos tributarios oficiales.
+- El carrito conserva su persistencia mediante LocalStorage.
+- El catálogo, las órdenes y el inventario utilizan MySQL.
+- La tabla administrativa de usuarios contiene cuentas de demostración y no constituye un módulo de gestión dinámica de usuarios.
+- Las órdenes antiguas sin propietario asociado no aparecen en el historial personal de los clientes.
+- Ante una respuesta incierta del checkout, se solicita revisar el historial antes de realizar otro intento.
+- La prevención de solicitudes simultáneas desde React no constituye un mecanismo de idempotencia en el backend.
+- Los reportes por categoría utilizan la clasificación actual de los productos.
+- El cierre de sesión revoca el refresh token; los tokens de acceso emitidos pueden conservar su validez hasta expirar.
+- Se mantienen cinco advertencias del linter relacionadas con Fast Refresh y actualizaciones de estado dentro de efectos de React.
+- Los scripts de inicialización de MySQL se ejecutan al crear un volumen nuevo.
+- Modificar las credenciales del archivo .env no modifica automáticamente los usuarios existentes en MySQL.
+- No ejecutar docker compose down -v si se desea conservar la información almacenada.
 
-El informe HTML de cobertura se genera en `frontend/coverage/html/index.html`.
+## 17. Estado del proyecto
 
-Las pruebas automatizadas de comunicación HTTP utilizan respuestas simuladas, mientras que las pruebas manuales verifican la comunicación real entre React, Spring Boot y MySQL.
+La aplicación integra el frontend React con los microservicios de tienda y autenticación, incorporando persistencia en MySQL, seguridad JWT, compras transaccionales, gestión administrativa y reportes estadísticos.
 
+La implementación cuenta con 254 pruebas automatizadas aprobadas y 102 verificaciones manuales aprobadas correspondientes a los módulos administrativos y vendedor.
 
-## Integración del checkout y las órdenes de compra
-
-El frontend permite realizar compras autenticadas mediante
-la API REST de ms-tienda, utilizando los tokens JWT emitidos
-por ms-auth.
-
-### Funcionalidades implementadas
-
-- Protección de rutas exclusivas para clientes autenticados.
-- Redirección al checkout después de iniciar sesión.
-- Autocompletado de datos del cliente.
-- Validación de formularios de compra.
-- Simulación de pagos aprobados y rechazados.
-- Registro de órdenes y detalles de compra en MySQL.
-- Cálculo definitivo de precios y descuentos desde el backend.
-- Actualización automática del inventario después de una compra.
-- Historial de compras asociado al usuario autenticado.
-- Consulta de comprobantes mediante el código de la orden.
-- Manejo de errores de conexión y disponibilidad de productos.
-- Prevención de solicitudes simultáneas desde el checkout.
-
-### Arquitectura de integración
-
-- `apiTienda.js`: centraliza solicitudes públicas y autenticadas,
-  encabezados HTTP, errores y renovación de tokens.
-- `ordenesApiService.js`: administra las solicitudes de compras,
-  historial, consulta de órdenes y actualización de estados.
-- `authService.js`: administra el inicio, renovación y cierre
-  de sesiones.
-- `AuthContext.jsx`: sincroniza el estado de autenticación
-  con los cambios de sesión.
-- `Checkout.jsx`: administra el formulario y confirmación de compra.
-- `MisOrdenes.jsx`: presenta el historial del cliente autenticado.
-- `PagoExitoso.jsx`: consulta y presenta el comprobante de compra.
-
-### Gestión de sesiones
-
-Las solicitudes protegidas incluyen el JWT mediante el encabezado
-Authorization Bearer.
-
-Ante una respuesta HTTP 401, el frontend intenta renovar el token
-y repetir la solicitud una única vez.
-
-Si el refresh token es rechazado definitivamente, se elimina
-la sesión almacenada y se actualiza el contexto de autenticación.
-
-Los errores temporales de conexión no eliminan automáticamente
-la sesión del usuario.
-
-### Flujo de compra
-
-1. El cliente selecciona productos desde el catálogo.
-2. El carrito sincroniza precios y cantidades disponibles.
-3. El cliente inicia sesión y completa el formulario.
-4. Se selecciona el resultado del pago simulado.
-5. Si el pago es aprobado, se envía la solicitud a ms-tienda.
-6. El backend valida los productos, calcula los totales y
-   registra la compra mediante una transacción.
-7. El inventario se actualiza automáticamente.
-8. El frontend vacía el carrito y presenta el comprobante.
-9. La compra queda disponible en el historial del cliente.
-
-### Consideraciones y limitaciones
-
-- El sistema no realiza cobros reales.
-- El carrito conserva su persistencia local.
-- Las órdenes y el inventario se almacenan en MySQL.
-- Las órdenes anteriores a la integración JWT que no tienen
-  propietario asociado no aparecen en el historial del cliente.
-- Ante una respuesta de compra incierta, se bloquean nuevos
-  intentos en el formulario y se solicita revisar el historial.
-- La prevención de solicitudes simultáneas en React no
-  constituye un mecanismo de idempotencia en el backend.
-
-### Estado de integración
-
-| Módulo | Estado |
-|---|---|
-| Autenticación JWT | Implementado |
-| Catálogo público | Integrado |
-| Categorías y búsqueda | Integrado |
-| Carrito de compras | Integrado |
-| Checkout | Integrado |
-| Historial de compras | Integrado |
-| Comprobante de compra | Integrado |
-| API de reportes administrativos | Implementado |
-| Integración completa del panel administrativo | Pendiente |
-| Gráficos de ventas | Pendiente |
-
-La siguiente etapa contempla la integración del panel administrativo
-con los servicios REST de productos, categorías, órdenes y reportes.
+Proyecto académico desarrollado para la Evaluación Parcial 3 de Desarrollo Fullstack II — Duoc UC.

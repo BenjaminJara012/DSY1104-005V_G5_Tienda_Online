@@ -11,17 +11,18 @@ const destino = path.resolve(
 
 fs.mkdirSync(destino, { recursive: true });
 
-// Archivos de pruebas de tienda y autenticación.
+// Archivos de pruebas de tienda y autenticación, administración y reportes.
 const archivos = [
   "productos.spec.js",
   "carrito.spec.js",
   "checkout.spec.js",
-  "ordenes.spec.js",
   "apiTienda.spec.js",
   "catalogo.spec.js",
   "auth.spec.js",
   "ordenesApi.spec.js",
-  "apiTiendaAuth.spec.js"
+  "apiTiendaAuth.spec.js",
+  "adminApi.spec.js",
+  "reportesApi.spec.js"
 ];
 
 // Instrumenta los servicios para medir su cobertura.

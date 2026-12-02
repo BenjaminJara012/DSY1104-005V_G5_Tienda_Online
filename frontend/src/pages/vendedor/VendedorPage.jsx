@@ -1,50 +1,80 @@
 ﻿import { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { obtenerToken } from "../../services/authService";
-
-const API = "http://localhost:8085/api";
+import { obtenerProductosAPI } from "../../services/catalogoService";
+import { obtenerOrdenesAPI } from "../../services/ordenesApiService";
 
 export default function VendedorPage() {
   const { usuario } = useAuth();
+    const [productos, setProductos] = useState([]);
+    const [ordenes, setOrdenes] = useState([]);
+    const [tab, setTab] = useState("productos");
+    const [error, setError] = useState("");
+    const [cargando, setCargando] = useState(true);
+    const [intento, setIntento] = useState(0);
 
-  const [productos, setProductos] = useState([]);
-  const [ordenes, setOrdenes] = useState([]);
-  const [tab, setTab] = useState("productos");
-  const [error, setError] = useState("");
-  const [cargando, setCargando] = useState(false);
+    // Consultar nuevamente al cambiar de pestaña
+    // o actualizar manualmente el listado.
+    useEffect(() => {
+    const controller = new AbortController();
 
-  async function consultar() {
-    setCargando(true);
-    setError("");
+      async function consultar() {
+        try {
+          const datos = tab === "productos"
+            ? await obtenerProductosAPI({
+                signal: controller.signal
+              })
+            : await obtenerOrdenesAPI(
+                controller.signal
+              );
 
-    try {
-      const headers = {
-        Authorization: `Bearer ${obtenerToken()}`
-      };
+          if (controller.signal.aborted) {
+            return;
+          }
 
-      const respuesta = await fetch(`${API}/${tab}`, { headers });
+          if (tab === "productos") {
+            setProductos(datos);
+          } else {
+            setOrdenes(datos);
+          }
 
-      if (!respuesta.ok) {
-        throw new Error(`Error de consulta: ${respuesta.status}`);
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            setError(
+              error.message ||
+              "No se pudieron consultar los datos de ms-tienda."
+            );
+          }
+        } finally {
+          if (!controller.signal.aborted) {
+            setCargando(false);
+          }
+        }
       }
 
-      const datos = await respuesta.json();
+      consultar();
 
-      if (tab === "productos") {
-        setProductos(datos);
-      } else {
-        setOrdenes(datos);
+      return () => controller.abort();
+
+    }, [tab, intento]);
+
+    // Cambiar la sección activa del panel.
+    function cambiarTab(nuevaTab) {
+      if (nuevaTab === tab) {
+        return;
       }
-    } catch {
-      setError("No se pudo consultar ms-tienda. Verifica que este ejecutandose en el puerto 8085 y que tengas permisos.");
-    } finally {
-      setCargando(false);
+
+      setError("");
+      setCargando(true);
+      setTab(nuevaTab);
     }
-  }
 
-  useEffect(() => {
-    consultar();
-  }, [tab]);
+    // Actualizar los datos de la sección actual.
+    function actualizarListado() {
+      setError("");
+      setCargando(true);
+      setIntento(anterior => anterior + 1);
+    }
+
 
   const precio = valor =>
     Number(valor ?? 0).toLocaleString("es-CL", {
@@ -63,20 +93,22 @@ export default function VendedorPage() {
         <button
           className={`btn ${tab === "productos"
             ? "btn-success" : "btn-outline-success"}`}
-          onClick={() => setTab("productos")}>
+          onClick={() => cambiarTab("productos")}>
           Productos
         </button>
 
         <button
           className={`btn ${tab === "ordenes"
             ? "btn-success" : "btn-outline-success"}`}
-          onClick={() => setTab("ordenes")}>
+          onClick={() => cambiarTab("ordenes")}>
           Ordenes
         </button>
 
         <button
           className="btn btn-outline-secondary"
-          onClick={consultar}>
+          onClick={actualizarListado}
+          disabled={cargando}
+        >
           Actualizar
         </button>
       </div>

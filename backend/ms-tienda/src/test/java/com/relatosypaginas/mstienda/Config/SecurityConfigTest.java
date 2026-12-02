@@ -53,229 +53,275 @@ class SecurityConfigTest {
     private static final String JWT_SECRET =
             "dGVzdC1vbmx5LWtleS1mb3Itand0LXNlY3VyaXR5LXRlc3Rz";
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @MockitoBean
-    private ProductoService productoService;
+        @MockitoBean
+        private ProductoService productoService;
 
-    @MockitoBean
-    private ReporteService reporteService;
+        @MockitoBean
+        private ReporteService reporteService;
 
-    @MockitoBean
-    private OrdenService ordenService;
+        @MockitoBean
+        private OrdenService ordenService;
 
-    // Generar un JWT firmado para simular ms-auth.
-    private String generarToken(
-            String rol,
-            Long usuarioId,
-            boolean expirado
-    ) throws Exception {
+        // Generar un JWT firmado para simular ms-auth.
+        private String generarToken(
+                String rol,
+                Long usuarioId,
+                boolean expirado
+        ) throws Exception {
 
-        Instant ahora = Instant.now();
+                Instant ahora = Instant.now();
 
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer("ms-auth")
-                .subject("prueba@ejemplo.cl")
-                .claim("id", usuarioId)
-                .claim("nombre", "Usuario de prueba")
-                .claim("rol", rol)
-                .issueTime(Date.from(ahora.minusSeconds(600)))
-                .expirationTime(Date.from(
-                        expirado
-                                ? ahora.minusSeconds(300)
-                                : ahora.plusSeconds(900)
-                ))
-                .build();
+                JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                        .issuer("ms-auth")
+                        .subject("prueba@ejemplo.cl")
+                        .claim("id", usuarioId)
+                        .claim("nombre", "Usuario de prueba")
+                        .claim("rol", rol)
+                        .issueTime(Date.from(ahora.minusSeconds(600)))
+                        .expirationTime(Date.from(
+                                expirado
+                                        ? ahora.minusSeconds(300)
+                                        : ahora.plusSeconds(900)
+                        ))
+                        .build();
 
-        SignedJWT jwt = new SignedJWT(
-                new JWSHeader(JWSAlgorithm.HS256),
-                claims
-        );
+                SignedJWT jwt = new SignedJWT(
+                        new JWSHeader(JWSAlgorithm.HS256),
+                        claims
+                );
 
-        jwt.sign(new MACSigner(
-                Base64.getDecoder().decode(JWT_SECRET)
-        ));
+                jwt.sign(new MACSigner(
+                        Base64.getDecoder().decode(JWT_SECRET)
+                ));
 
-        return "Bearer " + jwt.serialize();
-    }
+                return "Bearer " + jwt.serialize();
+        }
 
-    // 1. El catálogo debe ser público.
-    @Test
-    void permitirConsultaCatalogoSinToken() throws Exception {
+        // 1. El catálogo debe ser público.
+        @Test
+        void permitirConsultaCatalogoSinToken() throws Exception {
 
-        mockMvc.perform(get("/api/productos"))
-                .andExpect(status().isOk());
-    }
+                mockMvc.perform(get("/api/productos"))
+                        .andExpect(status().isOk());
+        }
 
-    // 2. Los reportes requieren autenticación.
-    @Test
-    void rechazarReportesSinToken() throws Exception {
+        // 2. Los reportes requieren autenticación.
+        @Test
+        void rechazarReportesSinToken() throws Exception {
 
-        mockMvc.perform(get("/api/reportes/resumen"))
+                mockMvc.perform(get("/api/reportes/resumen"))
+                        .andExpect(status().isUnauthorized());
+        }
+
+        // 3. Rechazar tokens inválidos.
+        @Test
+        void rechazarTokenInvalido() throws Exception {
+
+                mockMvc.perform(get("/api/reportes/resumen")
+                                .header("Authorization", "Bearer token-invalido"))
+                        .andExpect(status().isUnauthorized());
+        }
+
+        // 4. Rechazar tokens expirados.
+        @Test
+        void rechazarTokenExpirado() throws Exception {
+
+                mockMvc.perform(get("/api/reportes/resumen")
+                                .header("Authorization",
+                                        generarToken("ADMIN", 1L, true)))
+                        .andExpect(status().isUnauthorized());
+        }
+
+        // 5. El administrador puede consultar reportes.
+        @Test
+        void permitirReportesAdministrador() throws Exception {
+
+                mockMvc.perform(get("/api/reportes/resumen")
+                                .header("Authorization",
+                                        generarToken("ADMIN", 1L, false)))
+                        .andExpect(status().isOk());
+
+                verify(reporteService).obtenerResumen();
+        }
+
+        // 6. El cliente no puede consultar reportes.
+        @Test
+        void rechazarReportesCliente() throws Exception {
+
+                mockMvc.perform(get("/api/reportes/resumen")
+                                .header("Authorization",
+                                        generarToken("CLIENTE", 3L, false)))
+                        .andExpect(status().isForbidden());
+
+                verifyNoInteractions(reporteService);
+        }
+
+        // 7. El vendedor no puede consultar reportes.
+        @Test
+        void rechazarReportesVendedor() throws Exception {
+
+                mockMvc.perform(get("/api/reportes/resumen")
+                                .header("Authorization",
+                                        generarToken("VENDEDOR", 2L, false)))
+                        .andExpect(status().isForbidden());
+
+                verifyNoInteractions(reporteService);
+        }
+
+        // 8. El cliente no puede modificar productos.
+        @Test
+        void rechazarModificarProductoCliente() throws Exception {
+
+                mockMvc.perform(put("/api/productos/1")
+                                .header("Authorization",
+                                        generarToken("CLIENTE", 3L, false))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                        .andExpect(status().isForbidden());
+
+                verifyNoInteractions(productoService);
+        }
+
+        // 9. El vendedor no puede modificar productos.
+        @Test
+        void rechazarModificarProductoVendedor() throws Exception {
+
+                mockMvc.perform(put("/api/productos/1")
+                                .header("Authorization",
+                                        generarToken("VENDEDOR", 2L, false))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                        .andExpect(status().isForbidden());
+
+                verifyNoInteractions(productoService);
+        }
+
+        // 10. El administrador no puede registrar compras.
+        @Test
+        void rechazarCompraAdministrador() throws Exception {
+
+                mockMvc.perform(post("/api/ordenes")
+                                .header("Authorization",
+                                        generarToken("ADMIN", 1L, false))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                        .andExpect(status().isForbidden());
+
+                verifyNoInteractions(ordenService);
+        }
+
+        // 11. El historial utiliza el identificador del JWT.
+        @Test
+        void permitirHistorialPropio() throws Exception {
+
+                when(ordenService.listarPorUsuario(3L))
+                        .thenReturn(List.of());
+
+                mockMvc.perform(get("/api/ordenes/mis-ordenes")
+                                .header("Authorization",
+                                        generarToken("CLIENTE", 3L, false)))
+                        .andExpect(status().isOk());
+
+                verify(ordenService).listarPorUsuario(3L);
+                verify(ordenService, never()).listar();
+        }
+
+        // 12. Un cliente no puede consultar una orden ajena.
+        @Test
+        void rechazarConsultaOrdenAjena() throws Exception {
+
+                when(ordenService.buscarPorCodigoYUsuario("ORD-PRUEBA", 4L))
+                        .thenThrow(new RecursoNoEncontradoException(
+                                "Orden no encontrada"
+                        ));
+
+                mockMvc.perform(get("/api/ordenes/ORD-PRUEBA")
+                                .header("Authorization",
+                                        generarToken("CLIENTE", 4L, false)))
+                        .andExpect(status().isNotFound());
+
+                verify(ordenService)
+                        .buscarPorCodigoYUsuario("ORD-PRUEBA", 4L);
+
+                verify(ordenService, never())
+                        .buscarPorCodigo(anyString());
+        }
+
+        // 13. Permitir solicitudes CORS desde React.
+        @Test
+        void permitirCorsFrontend() throws Exception {
+
+                mockMvc.perform(options("/api/ordenes")
+                                .header("Origin", "http://localhost:5173")
+                                .header("Access-Control-Request-Method", "POST")
+                                .header("Access-Control-Request-Headers",
+                                        "authorization,content-type"))
+                        .andExpect(status().isOk())
+                        .andExpect(header().string(
+                                "Access-Control-Allow-Origin",
+                                "http://localhost:5173"
+                        ));
+        }
+
+        // 14. Rechazar solicitudes CORS no autorizadas.
+        @Test
+        void rechazarCorsOrigenNoAutorizado() throws Exception {
+
+                mockMvc.perform(options("/api/ordenes")
+                                .header("Origin",
+                                        "http://sitio-no-autorizado.example")
+                                .header("Access-Control-Request-Method", "POST")
+                                .header("Access-Control-Request-Headers",
+                                        "authorization,content-type"))
+                        .andExpect(status().isForbidden());
+        }
+
+
+        // 15. El listado administrativo requiere autenticación.
+        @Test
+        void rechazarListadoCompletoSinToken() throws Exception {
+
+        mockMvc.perform(get("/api/productos/todos"))
                 .andExpect(status().isUnauthorized());
-    }
 
-    // 3. Rechazar tokens inválidos.
-    @Test
-    void rechazarTokenInvalido() throws Exception {
+        verifyNoInteractions(productoService);
+        }
 
-        mockMvc.perform(get("/api/reportes/resumen")
-                        .header("Authorization", "Bearer token-invalido"))
-                .andExpect(status().isUnauthorized());
-    }
+        // 16. El cliente no puede consultar productos inactivos.
+        @Test
+        void rechazarListadoCompletoCliente() throws Exception {
 
-    // 4. Rechazar tokens expirados.
-    @Test
-    void rechazarTokenExpirado() throws Exception {
-
-        mockMvc.perform(get("/api/reportes/resumen")
-                        .header("Authorization",
-                                generarToken("ADMIN", 1L, true)))
-                .andExpect(status().isUnauthorized());
-    }
-
-    // 5. El administrador puede consultar reportes.
-    @Test
-    void permitirReportesAdministrador() throws Exception {
-
-        mockMvc.perform(get("/api/reportes/resumen")
-                        .header("Authorization",
-                                generarToken("ADMIN", 1L, false)))
-                .andExpect(status().isOk());
-
-        verify(reporteService).obtenerResumen();
-    }
-
-    // 6. El cliente no puede consultar reportes.
-    @Test
-    void rechazarReportesCliente() throws Exception {
-
-        mockMvc.perform(get("/api/reportes/resumen")
-                        .header("Authorization",
-                                generarToken("CLIENTE", 3L, false)))
-                .andExpect(status().isForbidden());
-
-        verifyNoInteractions(reporteService);
-    }
-
-    // 7. El vendedor no puede consultar reportes.
-    @Test
-    void rechazarReportesVendedor() throws Exception {
-
-        mockMvc.perform(get("/api/reportes/resumen")
-                        .header("Authorization",
-                                generarToken("VENDEDOR", 2L, false)))
-                .andExpect(status().isForbidden());
-
-        verifyNoInteractions(reporteService);
-    }
-
-    // 8. El cliente no puede modificar productos.
-    @Test
-    void rechazarModificarProductoCliente() throws Exception {
-
-        mockMvc.perform(put("/api/productos/1")
-                        .header("Authorization",
-                                generarToken("CLIENTE", 3L, false))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+        mockMvc.perform(get("/api/productos/todos")
+                .header("Authorization",
+                        generarToken("CLIENTE", 3L, false)))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(productoService);
-    }
+        }
 
-    // 9. El vendedor no puede modificar productos.
-    @Test
-    void rechazarModificarProductoVendedor() throws Exception {
+        // 17. El vendedor no puede consultar el listado administrativo.
+        @Test
+        void rechazarListadoCompletoVendedor() throws Exception {
 
-        mockMvc.perform(put("/api/productos/1")
-                        .header("Authorization",
-                                generarToken("VENDEDOR", 2L, false))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+        mockMvc.perform(get("/api/productos/todos")
+                .header("Authorization",
+                generarToken("VENDEDOR", 2L, false)))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(productoService);
-    }
+                verifyNoInteractions(productoService);
+        }
 
-    // 10. El administrador no puede registrar compras.
-    @Test
-    void rechazarCompraAdministrador() throws Exception {
+        // 18. El administrador puede consultar todos los productos.
+        @Test
+        void permitirListadoCompletoAdministrador() throws Exception {
 
-        mockMvc.perform(post("/api/ordenes")
-                        .header("Authorization",
-                                generarToken("ADMIN", 1L, false))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/productos/todos")
+                 .header("Authorization",
+                        generarToken("ADMIN", 1L, false)))
+                        .andExpect(status().isOk());
+        }
 
-        verifyNoInteractions(ordenService);
-    }
-
-    // 11. El historial utiliza el identificador del JWT.
-    @Test
-    void permitirHistorialPropio() throws Exception {
-
-        when(ordenService.listarPorUsuario(3L))
-                .thenReturn(List.of());
-
-        mockMvc.perform(get("/api/ordenes/mis-ordenes")
-                        .header("Authorization",
-                                generarToken("CLIENTE", 3L, false)))
-                .andExpect(status().isOk());
-
-        verify(ordenService).listarPorUsuario(3L);
-        verify(ordenService, never()).listar();
-    }
-
-    // 12. Un cliente no puede consultar una orden ajena.
-    @Test
-    void rechazarConsultaOrdenAjena() throws Exception {
-
-        when(ordenService.buscarPorCodigoYUsuario("ORD-PRUEBA", 4L))
-                .thenThrow(new RecursoNoEncontradoException(
-                        "Orden no encontrada"
-                ));
-
-        mockMvc.perform(get("/api/ordenes/ORD-PRUEBA")
-                        .header("Authorization",
-                                generarToken("CLIENTE", 4L, false)))
-                .andExpect(status().isNotFound());
-
-        verify(ordenService)
-                .buscarPorCodigoYUsuario("ORD-PRUEBA", 4L);
-
-        verify(ordenService, never())
-                .buscarPorCodigo(anyString());
-    }
-
-    // 13. Permitir solicitudes CORS desde React.
-    @Test
-    void permitirCorsFrontend() throws Exception {
-
-        mockMvc.perform(options("/api/ordenes")
-                        .header("Origin", "http://localhost:5173")
-                        .header("Access-Control-Request-Method", "POST")
-                        .header("Access-Control-Request-Headers",
-                                "authorization,content-type"))
-                .andExpect(status().isOk())
-                .andExpect(header().string(
-                        "Access-Control-Allow-Origin",
-                        "http://localhost:5173"
-                ));
-    }
-
-    // 14. Rechazar solicitudes CORS no autorizadas.
-    @Test
-    void rechazarCorsOrigenNoAutorizado() throws Exception {
-
-        mockMvc.perform(options("/api/ordenes")
-                        .header("Origin",
-                                "http://sitio-no-autorizado.example")
-                        .header("Access-Control-Request-Method", "POST")
-                        .header("Access-Control-Request-Headers",
-                                "authorization,content-type"))
-                .andExpect(status().isForbidden());
-    }
 }
