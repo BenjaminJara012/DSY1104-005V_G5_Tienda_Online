@@ -1,4 +1,4 @@
-
+﻿
 const esbuild = require("esbuild");
 const babel = require("@babel/core");
 const istanbul = require("babel-plugin-istanbul");
@@ -16,7 +16,7 @@ const archivos = [
   "productos.spec.js",
   "carrito.spec.js",
   "checkout.spec.js",
-  "ordenes.spec.js"
+  "ordenes.spec.js", "auth.spec.js"
 ];
 
 const instrumentarServicios = {
@@ -91,3 +91,4 @@ preparar().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
+

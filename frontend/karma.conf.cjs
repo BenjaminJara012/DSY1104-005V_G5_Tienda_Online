@@ -1,9 +1,9 @@
-
+﻿
 module.exports = function (config) {
   config.set({
     frameworks: ["jasmine"],
 
-    files: [
+    files: [{ pattern: "tests/.karma/auth.bundle.js", watched: false },
       {
         pattern: "tests/.karma/productos.bundle.js",
         watched: false
@@ -44,3 +44,4 @@ module.exports = function (config) {
     browserNoActivityTimeout: 60000
   });
 };
+
