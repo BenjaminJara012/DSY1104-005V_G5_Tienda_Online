@@ -1,3 +1,4 @@
+﻿import VendedorPage from "./pages/vendedor/VendedorPage";
 
 import {
   Routes,
@@ -28,13 +29,15 @@ import {
 
 // Solo permite acceder al administrador autenticado.
 function RutaAdmin({ children }) {
-  const { esAdministrador } = useAuth();
+  const { esAdministrador, cargando } = useAuth();
+  if (cargando) return <p>Cargando...</p>;
+  return esAdministrador ? children : <Navigate to="/login" replace />;
+}
 
-  if (!esAdministrador) {
-    return <Navigate to="/login" replace />;
-  }
-
-  return children;
+function RutaVendedor({ children }) {
+  const { esVendedor, cargando } = useAuth();
+  if (cargando) return <p>Cargando...</p>;
+  return esVendedor ? children : <Navigate to="/login" replace />;
 }
 
 function ContenidoApp() {
@@ -43,6 +46,9 @@ function ContenidoApp() {
       <Navbar />
 
       <Routes>
+  <Route path="/vendedor" element={
+    <RutaVendedor><VendedorPage /></RutaVendedor>
+  } />
         {/* Rutas públicas de la tienda */}
         <Route path="/" element={<Home />} />
         <Route path="/productos" element={<Home />} />
