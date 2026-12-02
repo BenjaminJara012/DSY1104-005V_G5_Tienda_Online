@@ -1,4 +1,3 @@
-
 import {
   agregarProducto,
   eliminarProducto,
@@ -12,6 +11,10 @@ import {
   calcularPrecioFinal,
   obtenerProductos
 } from "../src/services/productosService.js";
+
+import {
+  sincronizarCarrito
+} from "../src/services/carritoService";
 
 describe("Carrito de compras", () => {
 
@@ -88,5 +91,138 @@ describe("Carrito de compras", () => {
     expect(carrito.length).toBe(1);
     expect(resultado).toEqual([]);
   });
+    describe("Sincronización del carrito con el backend", () => {
 
+  const productoBackend = {
+    id: 1,
+    titulo: "Harry Potter",
+    precio: 16990,
+    precioFinal: 14442,
+    oferta: true,
+    descuento: 15,
+    stock: 3,
+    activo: true
+  };
+
+  const itemCarrito = {
+    ...productoBackend,
+    precioOriginal: 16990,
+    precio: 14442,
+    cantidad: 2
+  };
+
+  it("debe conservar un carrito vacío", () => {
+    const resultado = sincronizarCarrito(
+      [],
+      [productoBackend]
+    );
+
+    expect(resultado.carrito).toEqual([]);
+    expect(resultado.avisos).toEqual([]);
+  });
+
+  it("debe conservar un producto sin modificaciones", () => {
+    const resultado = sincronizarCarrito(
+      [itemCarrito],
+      [productoBackend]
+    );
+
+    expect(resultado.carrito).toEqual([itemCarrito]);
+    expect(resultado.avisos).toEqual([]);
+  });
+
+  it("debe actualizar un precio desactualizado", () => {
+    const resultado = sincronizarCarrito(
+      [{ ...itemCarrito, precio: 999 }],
+      [productoBackend]
+    );
+
+    expect(resultado.carrito[0].precio).toBe(14442);
+    expect(resultado.avisos.length).toBe(1);
+  });
+
+  it("debe actualizar el precio cuando cambia el descuento", () => {
+    const resultado = sincronizarCarrito(
+      [itemCarrito],
+      [{
+        ...productoBackend,
+        descuento: 20,
+        precioFinal: 13592
+      }]
+    );
+
+    expect(resultado.carrito[0].precio).toBe(13592);
+    expect(resultado.carrito[0].descuento).toBe(20);
+  });
+
+  it("debe ajustar la cantidad al stock disponible", () => {
+    const resultado = sincronizarCarrito(
+      [{ ...itemCarrito, cantidad: 10 }],
+      [productoBackend]
+    );
+
+    expect(resultado.carrito[0].cantidad).toBe(3);
+    expect(resultado.avisos.length).toBe(1);
+  });
+
+  it("debe retirar un producto agotado", () => {
+    const resultado = sincronizarCarrito(
+      [itemCarrito],
+      [{ ...productoBackend, stock: 0 }]
+    );
+
+    expect(resultado.carrito).toEqual([]);
+    expect(resultado.avisos.length).toBe(1);
+  });
+
+  it("debe retirar un producto inactivo", () => {
+    const resultado = sincronizarCarrito(
+      [itemCarrito],
+      [{ ...productoBackend, activo: false }]
+    );
+
+    expect(resultado.carrito).toEqual([]);
+    expect(resultado.avisos.length).toBe(1);
+  });
+
+  it("debe retirar un producto inexistente", () => {
+    const resultado = sincronizarCarrito(
+      [itemCarrito],
+      []
+    );
+
+    expect(resultado.carrito).toEqual([]);
+    expect(resultado.avisos.length).toBe(1);
+  });
+
+  it("debe actualizar el precio y cantidad simultáneamente", () => {
+    const resultado = sincronizarCarrito(
+      [{
+        ...itemCarrito,
+        precio: 999,
+        cantidad: 10
+      }],
+      [productoBackend]
+    );
+
+    expect(resultado.carrito[0].precio).toBe(14442);
+    expect(resultado.carrito[0].cantidad).toBe(3);
+    expect(resultado.avisos.length).toBe(2);
+  });
+
+  it("no debe modificar el carrito original", () => {
+    const carritoOriginal = [{
+      ...itemCarrito,
+      cantidad: 10
+    }];
+
+    sincronizarCarrito(
+      carritoOriginal,
+      [productoBackend]
+    );
+
+    expect(carritoOriginal[0].cantidad).toBe(10);
+  });
+
+});
 });

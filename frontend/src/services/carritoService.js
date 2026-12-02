@@ -1,16 +1,20 @@
-
 import {
   calcularPrecioFinal,
   obtenerProductos
 } from "./productosService";
 
-// Consultar el stock actualizado del catálogo
-export function obtenerStockDisponible(id) {
-  const producto = obtenerProductos().find(
+// Consulta el stock del catálogo recibido.
+export function obtenerStockDisponible(
+  id,
+  productos = obtenerProductos()
+) {
+  const producto = productos.find(
     (item) => item.id === id
   );
 
-  if (!producto) return 0;
+  if (!producto || producto.activo === false) {
+    return 0;
+  }
 
   const stock = Number(producto.stock);
 
@@ -19,30 +23,42 @@ export function obtenerStockDisponible(id) {
     : 0;
 }
 
-// Agregar un producto al carrito
-export function agregarProducto(carrito, producto) {
-  const productoActual = obtenerProductos().find(
+// Agrega un producto utilizando el catálogo recibido.
+export function agregarProducto(
+  carrito,
+  producto,
+  productos = obtenerProductos()
+) {
+  const productoActual = productos.find(
     (item) => item.id === producto.id
   );
 
   if (!productoActual) return carrito;
 
-  const stockDisponible = obtenerStockDisponible(producto.id);
+  const stockDisponible = obtenerStockDisponible(
+    producto.id,
+    productos
+  );
 
   const existe = carrito.find(
     (item) => item.id === producto.id
   );
 
-  const cantidadActual = existe ? existe.cantidad : 0;
+  const cantidadActual = existe
+    ? existe.cantidad
+    : 0;
 
   if (cantidadActual >= stockDisponible) {
     return carrito;
   }
 
+  // Prioriza el precio calculado por el backend.
   const productoConPrecioFinal = {
     ...productoActual,
     precioOriginal: productoActual.precio,
-    precio: calcularPrecioFinal(productoActual)
+    precio:
+      productoActual.precioFinal ??
+      calcularPrecioFinal(productoActual)
   };
 
   if (existe) {
@@ -58,17 +74,27 @@ export function agregarProducto(carrito, producto) {
 
   return [
     ...carrito,
-    { ...productoConPrecioFinal, cantidad: 1 }
+    {
+      ...productoConPrecioFinal,
+      cantidad: 1
+    }
   ];
 }
 
-// Eliminar un producto del carrito
+// Elimina un producto del carrito.
 export function eliminarProducto(carrito, id) {
-  return carrito.filter((item) => item.id !== id);
+  return carrito.filter(
+    (item) => item.id !== id
+  );
 }
 
-// Modificar cantidad respetando el stock
-export function modificarCantidad(carrito, id, cantidad) {
+// Modifica la cantidad respetando el stock.
+export function modificarCantidad(
+  carrito,
+  id,
+  cantidad,
+  productos = obtenerProductos()
+) {
   const nuevaCantidad = Number(cantidad);
 
   if (
@@ -78,7 +104,10 @@ export function modificarCantidad(carrito, id, cantidad) {
     return carrito;
   }
 
-  const stockDisponible = obtenerStockDisponible(id);
+  const stockDisponible = obtenerStockDisponible(
+    id,
+    productos
+  );
 
   if (nuevaCantidad > stockDisponible) {
     return carrito;
@@ -91,12 +120,12 @@ export function modificarCantidad(carrito, id, cantidad) {
   );
 }
 
-// Vaciar carrito
+// Vacía el carrito.
 export function vaciarProductos() {
   return [];
 }
 
-// Calcular cantidad total
+// Calcula la cantidad total.
 export function calcularCantidadTotal(carrito) {
   return carrito.reduce(
     (total, item) => total + item.cantidad,
@@ -104,11 +133,84 @@ export function calcularCantidadTotal(carrito) {
   );
 }
 
-// Calcular total del carrito
+// Calcula el total monetario.
 export function calcularTotalCarrito(carrito) {
   return carrito.reduce(
     (total, item) =>
       total + item.precio * item.cantidad,
     0
   );
+}
+
+// Sincroniza el carrito con los productos del backend.
+export function sincronizarCarrito(carrito, productos) {
+  const carritoActualizado = [];
+  const avisos = [];
+
+  for (const item of carrito) {
+    const productoActual = productos.find(
+      (producto) => producto.id === item.id
+    );
+
+    // Retira productos inexistentes o inactivos.
+    if (
+      !productoActual ||
+      productoActual.activo === false
+    ) {
+      avisos.push(
+        `"${item.titulo}" ya no está disponible.`
+      );
+
+      continue;
+    }
+
+    const stock = obtenerStockDisponible(
+      item.id,
+      productos
+    );
+
+    // Retira productos agotados.
+    if (stock === 0) {
+      avisos.push(
+        `"${item.titulo}" fue retirado por falta de stock.`
+      );
+
+      continue;
+    }
+
+    // Ajusta la cantidad al stock disponible.
+    const cantidad = Math.min(
+      item.cantidad,
+      stock
+    );
+
+    if (cantidad !== item.cantidad) {
+      avisos.push(
+        `La cantidad de "${item.titulo}" se ajustó a ${cantidad}.`
+      );
+    }
+
+    // Recupera el precio actualizado.
+    const precioFinal =
+      productoActual.precioFinal ??
+      calcularPrecioFinal(productoActual);
+
+    if (precioFinal !== item.precio) {
+      avisos.push(
+        `El precio de "${item.titulo}" fue actualizado.`
+      );
+    }
+
+    carritoActualizado.push({
+      ...productoActual,
+      precioOriginal: productoActual.precio,
+      precio: precioFinal,
+      cantidad
+    });
+  }
+
+  return {
+    carrito: carritoActualizado,
+    avisos
+  };
 }

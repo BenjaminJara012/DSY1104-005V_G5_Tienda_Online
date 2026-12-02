@@ -16,7 +16,9 @@ const archivos = [
   "productos.spec.js",
   "carrito.spec.js",
   "checkout.spec.js",
-  "ordenes.spec.js"
+  "ordenes.spec.js",
+  "apiTienda.spec.js",
+  "catalogo.spec.js"
 ];
 
 const instrumentarServicios = {
@@ -74,14 +76,20 @@ async function preparar() {
     );
 
     await esbuild.build({
-      entryPoints: [entrada],
-      bundle: true,
-      platform: "browser",
-      format: "iife",
-      target: "es2020",
-      outfile: salida,
-      plugins: [instrumentarServicios]
-    });
+    entryPoints: [entrada],
+    bundle: true,
+    platform: "browser",
+    format: "iife",
+    target: "es2020",
+    outfile: salida,
+
+    define: {
+      "import.meta.env.VITE_TIENDA_API_URL":
+        JSON.stringify("http://localhost:8085/api")
+    },
+
+    plugins: [instrumentarServicios]
+  });
   }
 
   console.log("Pruebas preparadas con cobertura.");

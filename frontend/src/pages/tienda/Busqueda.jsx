@@ -1,18 +1,32 @@
-
-import { useSearchParams, Link } from "react-router-dom";
-import { buscarProductos } from "../../services/productosService";
-import { useCarrito } from "../../context/CarritoContext";
-import ProductoCard from "../../components/ProductoCard";
+import { useSearchParams } from "react-router-dom";
+import { useCatalogo } from "../../context/CatalogoContext";
+import ListadoProductos from "../../components/ListadoProductos";
 
 function Busqueda() {
   const [searchParams] = useSearchParams();
+
   const texto = searchParams.get("q") || "";
 
-  const productos = texto.trim()
-    ? buscarProductos(texto)
-    : [];
+  const { productos } = useCatalogo();
 
-  const { agregarAlCarrito } = useCarrito();
+  // Normaliza el texto para ignorar mayúsculas y tildes.
+  const normalizarTexto = (valor) =>
+    valor
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+
+  const busqueda = normalizarTexto(texto);
+
+  // Busca coincidencias dentro del título.
+  const productosEncontrados = busqueda
+    ? productos.filter(
+        (producto) =>
+          normalizarTexto(producto.titulo)
+            .includes(busqueda)
+      )
+    : [];
 
   return (
     <main>
@@ -25,24 +39,10 @@ function Busqueda() {
           Resultados para: <strong>{texto}</strong>
         </p>
 
-        {productos.length === 0 ? (
-          <div className="text-center py-5">
-            <p>No encontramos libros con esa búsqueda.</p>
-            <Link to="/productos" className="btn btn-success">
-              Volver al catálogo
-            </Link>
-          </div>
-        ) : (
-          <div className="productos-grid">
-            {productos.map((producto) => (
-              <ProductoCard
-                key={producto.id}
-                producto={producto}
-                onAgregar={agregarAlCarrito}
-              />
-            ))}
-          </div>
-        )}
+        <ListadoProductos
+          productos={productosEncontrados}
+          mensajeVacio="No encontramos libros con esa búsqueda."
+        />
       </section>
     </main>
   );

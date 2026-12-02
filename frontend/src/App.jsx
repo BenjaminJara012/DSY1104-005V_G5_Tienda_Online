@@ -14,7 +14,7 @@ import Carrito from "./pages/tienda/Carrito";
 import Categorias from "./pages/tienda/Categorias";
 import Ofertas from "./pages/tienda/Ofertas";
 import Busqueda from "./pages/tienda/Busqueda";
-import Checkout from "./pages/tienda/Checkout";
+//import Checkout from "./pages/tienda/Checkout";
 import PagoExitoso from "./pages/tienda/PagoExitoso";
 import PagoError from "./pages/tienda/PagoError";
 
@@ -61,7 +61,19 @@ function ContenidoApp() {
 
         <Route path="/ofertas" element={<Ofertas />} />
         <Route path="/buscar" element={<Busqueda />} />
-        <Route path="/checkout" element={<Checkout />} />
+        {/* Checkout pendiente de integración con el backend */}
+        <Route
+          path="/checkout"
+          element={
+            <main className="container py-5 text-center">
+              <h2>Checkout en integración</h2>
+              <p>
+                Estamos conectando el sistema de compras
+                con el servidor.
+              </p>
+            </main>
+          }
+        />
 
         <Route
           path="/pago-exitoso/:id"

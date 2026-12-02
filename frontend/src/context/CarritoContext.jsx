@@ -1,10 +1,11 @@
-
 import {
   createContext,
   useContext,
   useEffect,
   useState
 } from "react";
+
+import { useCatalogo } from "./CatalogoContext";
 
 import {
   agregarProducto,
@@ -13,16 +14,30 @@ import {
   vaciarProductos,
   calcularCantidadTotal,
   calcularTotalCarrito,
-  obtenerStockDisponible
+  obtenerStockDisponible,
+  sincronizarCarrito
 } from "../services/carritoService";
 
 const CarritoContext = createContext(null);
 
+// Nueva clave para evitar mezclar IDs antiguos.
+const CLAVE_CARRITO = "carritoLibreriaV2";
+
 export function CarritoProvider({ children }) {
+  const {
+    productos,
+    cargando,
+    error
+  } = useCatalogo();
+
   const [carrito, setCarrito] = useState(() => {
     try {
-      const guardado = localStorage.getItem("carritoLibreria");
-      const datos = guardado ? JSON.parse(guardado) : [];
+      const guardado =
+        localStorage.getItem(CLAVE_CARRITO);
+
+      const datos = guardado
+        ? JSON.parse(guardado)
+        : [];
 
       return Array.isArray(datos) ? datos : [];
     } catch {
@@ -30,19 +45,79 @@ export function CarritoProvider({ children }) {
     }
   });
 
-  const [mensajeStock, setMensajeStock] = useState("");
+  const [mensajeStock, setMensajeStock] =
+    useState("");
 
-  // Persistir carrito
+  // Persiste el carrito en el navegador.
   useEffect(() => {
     localStorage.setItem(
-      "carritoLibreria",
+      CLAVE_CARRITO,
       JSON.stringify(carrito)
     );
   }, [carrito]);
 
-  // Agregar producto con validación
+
+  // Sincroniza el carrito cuando se actualiza el catálogo.
+useEffect(() => {
+  // Conserva el carrito si el backend no está disponible.
+  if (cargando || error) {
+    return;
+  }
+
+  const resultado = sincronizarCarrito(
+    carrito,
+    productos
+  );
+
+  // Evita actualizaciones innecesarias del estado.
+  if (
+    JSON.stringify(resultado.carrito) !==
+    JSON.stringify(carrito)
+  ) {
+    setCarrito(resultado.carrito);
+  }
+
+  // Informa al usuario sobre los cambios realizados.
+  if (resultado.avisos.length > 0) {
+    setMensajeStock(
+      resultado.avisos.join(" ")
+    );
+  }
+}, [productos, cargando, error, carrito]);
+
+  // Consulta el stock del catálogo del backend.
+  const consultarStock = (id) => {
+    return obtenerStockDisponible(id, productos);
+  };
+
+  // Agrega productos respetando el stock.
   const agregarAlCarrito = (producto) => {
-    const stockDisponible = obtenerStockDisponible(producto.id);
+    if (cargando || error) {
+      setMensajeStock(
+        "El catálogo no está disponible."
+      );
+
+      return false;
+    }
+
+    const productoActual = productos.find(
+      (item) => item.id === producto.id
+    );
+
+    // Evita agregar libros del catálogo antiguo.
+    if (
+      !productoActual ||
+      productoActual.titulo !== producto.titulo
+    ) {
+      setMensajeStock(
+        "El producto no coincide con el catálogo actual."
+      );
+
+      return false;
+    }
+
+    const stockDisponible =
+      consultarStock(producto.id);
 
     const productoExistente = carrito.find(
       (item) => item.id === producto.id
@@ -63,14 +138,18 @@ export function CarritoProvider({ children }) {
     }
 
     setCarrito((anterior) =>
-      agregarProducto(anterior, producto)
+      agregarProducto(
+        anterior,
+        producto,
+        productos
+      )
     );
 
     setMensajeStock("");
     return true;
   };
 
-  // Eliminar producto
+  // Elimina un producto.
   const eliminarDelCarrito = (id) => {
     setCarrito((anterior) =>
       eliminarProducto(anterior, id)
@@ -79,15 +158,27 @@ export function CarritoProvider({ children }) {
     setMensajeStock("");
   };
 
-  // Cambiar cantidad con validación
+  // Modifica la cantidad de un producto.
   const cambiarCantidad = (id, cantidad) => {
-    const stockDisponible = obtenerStockDisponible(id);
+    if (cargando || error) {
+      setMensajeStock(
+        "No se pudo consultar el stock."
+      );
+
+      return false;
+    }
+
+    const stockDisponible = consultarStock(id);
     const nuevaCantidad = Number(cantidad);
 
     if (
-      Number.isInteger(nuevaCantidad) &&
-      nuevaCantidad > stockDisponible
+      !Number.isInteger(nuevaCantidad) ||
+      nuevaCantidad < 1
     ) {
+      return false;
+    }
+
+    if (nuevaCantidad > stockDisponible) {
       setMensajeStock(
         `No puedes superar el stock disponible (${stockDisponible} unidades).`
       );
@@ -96,21 +187,29 @@ export function CarritoProvider({ children }) {
     }
 
     setCarrito((anterior) =>
-      modificarCantidad(anterior, id, cantidad)
+      modificarCantidad(
+        anterior,
+        id,
+        nuevaCantidad,
+        productos
+      )
     );
 
     setMensajeStock("");
     return true;
   };
 
-  // Vaciar carrito
+  // Vacía el carrito.
   const vaciarCarrito = () => {
     setCarrito(vaciarProductos());
     setMensajeStock("");
   };
 
-  const cantidadTotal = calcularCantidadTotal(carrito);
-  const totalCarrito = calcularTotalCarrito(carrito);
+  const cantidadTotal =
+    calcularCantidadTotal(carrito);
+
+  const totalCarrito =
+    calcularTotalCarrito(carrito);
 
   return (
     <CarritoContext.Provider
@@ -123,7 +222,9 @@ export function CarritoProvider({ children }) {
         cantidadTotal,
         totalCarrito,
         mensajeStock,
-        limpiarMensajeStock: () => setMensajeStock("")
+        consultarStock,
+        limpiarMensajeStock: () =>
+          setMensajeStock("")
       }}
     >
       {children}

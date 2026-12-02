@@ -320,3 +320,80 @@ Las pruebas de seguridad utilizan JUnit, Mockito, MockMvc y JWT firmados con una
 Las pruebas verifican reglas de negocio, inventario, compras, reportes, autenticación, autorización por roles, expiración de tokens, consultas de órdenes y configuración CORS.
 
 Las pruebas HTTP de seguridad utilizan servicios simulados, mientras que las pruebas unitarias verifican la lógica de negocio de forma independiente.
+
+## Integración del frontend con ms-tienda
+
+El frontend desarrollado con React y Vite consume la API REST del microservicio de tienda, utilizando MySQL como fuente de datos del catálogo.
+
+### Funcionalidades integradas
+
+- Visualización de productos activos desde el backend.
+- Consulta del detalle de productos.
+- Categorías dinámicas.
+- Filtrado de productos por categoría, ofertas y búsqueda por título.
+- Visualización de precios, descuentos y stock.
+- Gestión del carrito utilizando los datos del catálogo.
+- Sincronización de precios y cantidades del carrito.
+- Eliminación automática de productos agotados o no disponibles del carrito.
+- Estados de carga, errores de conexión y recuperación mediante reintentos.
+
+### Arquitectura del frontend
+
+- `apiTienda.js`: centraliza las solicitudes HTTP y el manejo de errores.
+- `catalogoService.js`: define las operaciones de consulta del catálogo.
+- `CatalogoContext.jsx`: administra el estado compartido de productos y categorías.
+- `CarritoContext.jsx`: administra el carrito y su sincronización con el catálogo.
+- `ListadoProductos.jsx`: componente reutilizable para mostrar productos.
+
+### Configuración
+
+Crear un archivo `.env.local` dentro de la carpeta `frontend`, utilizando como referencia `.env.example`.
+
+```env
+VITE_TIENDA_API_URL=http://localhost:8085/api
+```
+
+Para ejecutar el frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+### Pruebas automatizadas del frontend
+
+El proyecto utiliza Jasmine, Karma, Vitest y React Testing Library.
+
+| Herramienta | Pruebas aprobadas |
+|---|---:|
+| Jasmine y Karma | 56 |
+| Vitest - Administración | 5 |
+| Vitest - Catálogo y carrito | 8 |
+| Total | 69 |
+
+Para ejecutar las pruebas:
+
+```bash
+npm test
+npx vitest run src/tests/admin.test.jsx src/tests/catalogo.test.jsx
+```
+
+### Cobertura de servicios JavaScript
+
+| Métrica | Cobertura |
+|---|---:|
+| Sentencias | 72,57 % |
+| Ramas | 71,90 % |
+| Funciones | 82,97 % |
+| Líneas | 73,25 % |
+
+El informe HTML de cobertura se genera en `frontend/coverage/html/index.html`.
+
+Las pruebas automatizadas de comunicación HTTP utilizan respuestas simuladas, mientras que las pruebas manuales verifican la comunicación real entre React, Spring Boot y MySQL.
+
+### Estado de integración
+
+El catálogo público se encuentra integrado con el backend. El carrito conserva su persistencia local y sincroniza sus datos con el catálogo.
+
+La integración del checkout, las órdenes de compra y el panel administrativo con la API REST se realizará en las siguientes etapas del desarrollo.

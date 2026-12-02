@@ -3,9 +3,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useCarrito } from "../../context/CarritoContext";
-import {
-  obtenerStockDisponible
-} from "../../services/carritoService";
 
 function Carrito() {
   const {
@@ -15,7 +12,8 @@ function Carrito() {
     vaciarCarrito,
     totalCarrito,
     mensajeStock,
-    limpiarMensajeStock
+    limpiarMensajeStock,
+    consultarStock
   } = useCarrito();
 
   const [cantidadesEditadas, setCantidadesEditadas] =
@@ -151,7 +149,7 @@ function Carrito() {
               <tbody>
                 {carrito.map((producto) => {
                   const stockDisponible =
-                    obtenerStockDisponible(producto.id);
+                    consultarStock(producto.id);
 
                   const limiteAlcanzado =
                     producto.cantidad >= stockDisponible;

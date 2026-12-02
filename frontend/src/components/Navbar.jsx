@@ -5,12 +5,16 @@ import { useState } from "react";
 import { useCarrito } from "../context/CarritoContext";
 import { useAuth } from "../context/AuthContext";
 
+import { useCatalogo } from "../context/CatalogoContext";
+
 function Navbar() {
   const { cantidadTotal } = useCarrito();
   const { esAdministrador, logout } = useAuth();
+  const { categorias } = useCatalogo();
 
   const [busqueda, setBusqueda] = useState("");
   const navigate = useNavigate();
+
 
   const manejarBusqueda = (e) => {
     e.preventDefault();
@@ -47,7 +51,7 @@ function Navbar() {
         >
           <input
             type="text"
-            placeholder="Busca por Título, Autor, ISBN..."
+            placeholder="Busca libros por título..."
             aria-label="Buscar libros"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
@@ -121,47 +125,35 @@ function Navbar() {
         </div>
       </div>
 
-      {/* Navegación de categorías */}
-      <nav className="nav-categories">
-        <ul>
-          <li>
-            <Link to="/productos">LIBROS</Link>
-          </li>
+        {/* Navegación dinámica de categorías */}
+        <nav className="nav-categories">
+          <ul>
+            <li>
+              <Link to="/productos">
+                LIBROS
+              </Link>
+            </li>
 
-          <li>
-            <Link to="/categorias/ebooks">
-              EBOOKS
-            </Link>
-          </li>
+            {categorias.map((categoria) => (
+              <li key={categoria.id}>
+                <Link
+                  to={`/categorias/${encodeURIComponent(categoria.nombre)}`}
+                >
+                  {categoria.nombre.toUpperCase()}
+                </Link>
+              </li>
+            ))}
 
-          <li>
-            <Link to="/categorias/preventas">
-              PREVENTAS
-            </Link>
-          </li>
-
-          <li>
-            <Link to="/categorias/importados">
-              LIBROS IMPORTADOS
-            </Link>
-          </li>
-
-          <li>
-            <Link to="/categorias/infantil">
-              INFANTIL Y JUVENIL
-            </Link>
-          </li>
-
-          <li>
-            <Link
-              to="/ofertas"
-              className="highlight-pink"
-            >
-              LIBROS CON DESCUENTO%
-            </Link>
-          </li>
-        </ul>
-      </nav>
+            <li>
+              <Link
+                to="/ofertas"
+                className="highlight-pink"
+              >
+                LIBROS CON DESCUENTO%
+              </Link>
+            </li>
+          </ul>
+        </nav>
     </header>
   );
 }
