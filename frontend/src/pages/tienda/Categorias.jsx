@@ -1,41 +1,41 @@
-
-import { useParams, Link } from "react-router-dom";
-import { obtenerProductosPorCategoria } from "../../services/productosService";
-import { useCarrito } from "../../context/CarritoContext";
-import ProductoCard from "../../components/ProductoCard";
+import { useParams } from "react-router-dom";
+import { useCatalogo } from "../../context/CatalogoContext";
+import ListadoProductos from "../../components/ListadoProductos";
 
 function Categorias() {
   const { categoria } = useParams();
-  const { agregarAlCarrito } = useCarrito();
 
-  const productos = obtenerProductosPorCategoria(categoria);
+  const {
+    productos,
+    categorias
+  } = useCatalogo();
+
+  // Busca la categoría registrada en el backend.
+  const categoriaActual = categorias.find(
+    (item) =>
+      item.nombre.toLowerCase() ===
+      categoria.toLowerCase()
+  );
+
+  // Filtra los productos mediante el ID de categoría.
+  const productosFiltrados = categoriaActual
+    ? productos.filter(
+        (producto) =>
+          producto.categoriaId === categoriaActual.id
+      )
+    : [];
 
   return (
     <main>
       <section className="productos-section">
         <h2 className="section-title">
-          Categoría: {categoria}
+          Categoría: {categoriaActual?.nombre ?? categoria}
         </h2>
 
-        {productos.length === 0 ? (
-          <div className="text-center py-5">
-            <p>No hay libros disponibles en esta categoría.</p>
-
-            <Link to="/productos" className="btn btn-success">
-              Volver al catálogo
-            </Link>
-          </div>
-        ) : (
-          <div className="productos-grid">
-            {productos.map((producto) => (
-              <ProductoCard
-                key={producto.id}
-                producto={producto}
-                onAgregar={agregarAlCarrito}
-              />
-            ))}
-          </div>
-        )}
+        <ListadoProductos
+          productos={productosFiltrados}
+          mensajeVacio="No hay libros disponibles en esta categoría."
+        />
       </section>
     </main>
   );

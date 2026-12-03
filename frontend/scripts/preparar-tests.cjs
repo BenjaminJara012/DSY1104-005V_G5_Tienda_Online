@@ -1,5 +1,4 @@
-
-const esbuild = require("esbuild");
+﻿const esbuild = require("esbuild");
 const babel = require("@babel/core");
 const istanbul = require("babel-plugin-istanbul");
 const fs = require("fs");
@@ -12,13 +11,21 @@ const destino = path.resolve(
 
 fs.mkdirSync(destino, { recursive: true });
 
+// Archivos de pruebas de tienda y autenticación, administración y reportes.
 const archivos = [
   "productos.spec.js",
   "carrito.spec.js",
   "checkout.spec.js",
-  "ordenes.spec.js"
+  "apiTienda.spec.js",
+  "catalogo.spec.js",
+  "auth.spec.js",
+  "ordenesApi.spec.js",
+  "apiTiendaAuth.spec.js",
+  "adminApi.spec.js",
+  "reportesApi.spec.js"
 ];
 
+// Instrumenta los servicios para medir su cobertura.
 const instrumentarServicios = {
   name: "instrumentar-servicios",
 
@@ -60,6 +67,7 @@ const instrumentarServicios = {
   }
 };
 
+// Genera los bundles utilizados por Karma.
 async function preparar() {
   for (const archivo of archivos) {
     const entrada = path.resolve(
@@ -80,6 +88,12 @@ async function preparar() {
       format: "iife",
       target: "es2020",
       outfile: salida,
+
+      define: {
+        "import.meta.env.VITE_TIENDA_API_URL":
+          JSON.stringify("http://localhost:8085/api/v1")
+      },
+
       plugins: [instrumentarServicios]
     });
   }

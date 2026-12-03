@@ -1,123 +1,93 @@
-
-import { useState } from "react";
+﻿import { useState } from "react";
 import {
   Link,
   Navigate,
-  useNavigate
+  useNavigate,
+  useLocation
 } from "react-router-dom";
-
 import { useAuth } from "../../context/AuthContext";
 
-function Login() {
-  const navigate = useNavigate();
+function destino(rol, desde) {
+  if (rol === "ADMIN") return "/admin";
 
-  const { login, esAdministrador } = useAuth();
+  if (rol === "VENDEDOR") return "/vendedor";
+
+  if (rol === "CLIENTE") {
+    if (desde === "/checkout") return "/checkout";
+
+    if (desde === "/mis-ordenes") return "/mis-ordenes";
+  }
+
+  return "/";
+}
+
+export default function Login() {
+  const { login, usuario, cargando } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const desde = location.state?.desde;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
-  if (esAdministrador) {
-    return <Navigate to="/admin" replace />;
+    if (cargando) return <p className="container py-5">Cargando...</p>;
+    if (usuario) {
+    return (
+      <Navigate
+        to={destino(usuario.rol, desde)}
+        replace
+      />
+    );
   }
 
-  const manejarSubmit = (e) => {
+  async function ingresar(e) {
     e.preventDefault();
     setError("");
+    setEnviando(true);
 
     try {
-      login(email, password);
-      navigate("/admin", { replace: true });
-    } catch (error) {
-      setError(error.message);
+      const u = await login(email, password);
+      navigate(destino(u.rol, desde), { replace: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setEnviando(false);
     }
-  };
+  }
 
   return (
     <main className="container py-5">
-      <div
-        className="card shadow-sm mx-auto"
-        style={{ maxWidth: "440px" }}
-      >
+      <div className="card shadow-sm mx-auto" style={{maxWidth:440}}>
         <div className="card-body p-4">
-          <h1 className="h3 text-center mb-3">
-            Iniciar sesión
-          </h1>
+          <h1 className="h3 text-center mb-4">Iniciar sesión</h1>
+          {error && <div className="alert alert-danger">{error}</div>}
 
-          <p className="text-muted text-center mb-4">
-            Acceso al panel administrativo de
-            Relatos & Páginas.
-          </p>
+          <form onSubmit={ingresar}>
+            <label htmlFor="loginEmail">Correo electrónico</label>
+            <input id="loginEmail" type="email"
+              className="form-control mb-3" value={email}
+              onChange={e => setEmail(e.target.value)}
+              autoComplete="username" required />
 
-          {error && (
-            <div
-              className="alert alert-danger"
-              role="alert"
-            >
-              {error}
-            </div>
-          )}
+            <label htmlFor="loginPassword">Contraseña</label>
+            <input id="loginPassword" type="password"
+              className="form-control mb-3" value={password}
+              onChange={e => setPassword(e.target.value)}
+              autoComplete="current-password" required />
 
-          <form onSubmit={manejarSubmit}>
-            <div className="mb-3">
-              <label
-                htmlFor="loginEmail"
-                className="form-label"
-              >
-                Correo electrónico
-              </label>
-
-              <input
-                id="loginEmail"
-                type="email"
-                className="form-control"
-                value={email}
-                onChange={(e) =>
-                  setEmail(e.target.value)
-                }
-                autoComplete="username"
-                required
-              />
-            </div>
-
-            <div className="mb-4">
-              <label
-                htmlFor="loginPassword"
-                className="form-label"
-              >
-                Contraseña
-              </label>
-
-              <input
-                id="loginPassword"
-                type="password"
-                className="form-control"
-                value={password}
-                onChange={(e) =>
-                  setPassword(e.target.value)
-                }
-                autoComplete="current-password"
-                required
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-success w-100"
-            >
-              Ingresar
+            <button className="btn btn-success w-100"
+              disabled={enviando}>
+              {enviando ? "Ingresando..." : "Ingresar"}
             </button>
           </form>
 
-          <div className="text-center mt-4">
-            <Link to="/" className="text-decoration-none">
-              Volver a la tienda
-            </Link>
-          </div>
+          <Link to="/" className="d-block text-center mt-3">
+            Volver a la tienda
+          </Link>
         </div>
       </div>
     </main>
   );
 }
-
-export default Login;

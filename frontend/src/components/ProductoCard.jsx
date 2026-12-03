@@ -8,7 +8,9 @@ import {
 function ProductoCard({ producto, onAgregar }) {
   const { carrito, mensajeStock } = useCarrito();
 
-  const precioFinal = calcularPrecioFinal(producto);
+  const precioFinal =
+  producto.precioFinal ??
+  calcularPrecioFinal(producto);
 
   const tieneOferta =
     producto.oferta === true &&
@@ -87,7 +89,7 @@ function ProductoCard({ producto, onAgregar }) {
           type="button"
           className="btn-add-cart"
           onClick={() => onAgregar(producto)}
-          disabled={agotado}
+          disabled={agotado || limiteAlcanzado}
         >
           {agotado ? "Agotado" : "Agregar"}
         </button>

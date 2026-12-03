@@ -1,28 +1,74 @@
-
 import { Link, useParams } from "react-router-dom";
-import { obtenerProductos } from "../../services/productosService";
+import { useCatalogo } from "../../context/CatalogoContext";
 import { useCarrito } from "../../context/CarritoContext";
 import { calcularPrecioFinal } from "../../services/productosService";
 
 function DetalleProducto() {
-  // Obtiene el ID del producto desde la URL
   const { id } = useParams();
 
-  const { agregarAlCarrito } = useCarrito();
+  const {
+    obtenerProductoPorId,
+    cargando,
+    error,
+    cargarCatalogo
+  } = useCatalogo();
 
-  // Busca el libro correspondiente
-  const productos = obtenerProductos();
+  const {
+    carrito,
+    agregarAlCarrito,
+    mensajeStock
+  } = useCarrito();
 
-  const producto = productos.find(
-    (libro) => String(libro.id) === id
-  );
+  // Buscar el producto en el catálogo del backend.
+  const producto = obtenerProductoPorId(id);
 
-  // Si el libro no existe
+  // Estado de carga.
+  if (cargando) {
+    return (
+      <main className="container py-5 text-center">
+        <div
+          className="spinner-border text-success"
+          role="status"
+        >
+          <span className="visually-hidden">
+            Cargando producto...
+          </span>
+        </div>
+
+        <p className="mt-3">
+          Cargando información del producto...
+        </p>
+      </main>
+    );
+  }
+
+  // Error de conexión.
+  if (error) {
+    return (
+      <main className="container py-5 text-center">
+        <div className="alert alert-danger">
+          <p>{error}</p>
+
+          <button
+            type="button"
+            className="btn btn-outline-danger"
+            onClick={() => cargarCatalogo()}
+          >
+            Reintentar
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  // Producto inexistente o inactivo.
   if (!producto) {
     return (
       <main className="container py-5 text-center">
         <h2>Producto no encontrado</h2>
-        <p>El libro solicitado no existe.</p>
+
+        <p>El libro solicitado no existe o no está disponible.</p>
+
         <Link to="/" className="btn btn-secondary">
           Volver al catálogo
         </Link>
@@ -30,7 +76,10 @@ function DetalleProducto() {
     );
   }
 
-  const precioFinal = calcularPrecioFinal(producto);
+  // Priorizar el precio calculado por el backend.
+  const precioFinal =
+    producto.precioFinal ??
+    calcularPrecioFinal(producto);
 
   const precioFormateado =
     precioFinal.toLocaleString("es-CL");
@@ -38,6 +87,19 @@ function DetalleProducto() {
   const tieneOferta =
     producto.oferta === true &&
     Number(producto.descuento) > 0;
+
+  // Validar el stock disponible.
+  const stockDisponible = Number(producto.stock);
+
+  const cantidadEnCarrito =
+    carrito.find(
+      (item) => item.id === producto.id
+    )?.cantidad ?? 0;
+
+  const agotado = stockDisponible <= 0;
+
+  const limiteAlcanzado =
+    cantidadEnCarrito >= stockDisponible;
 
   return (
     <main className="container py-5">
@@ -58,7 +120,13 @@ function DetalleProducto() {
 
         {/* Información del libro */}
         <div className="col-md-7">
-          <h1 className="mb-3">{producto.titulo}</h1>
+          <h1 className="mb-3">
+            {producto.titulo}
+          </h1>
+
+          <p className="text-muted">
+            Categoría: {producto.categoria}
+          </p>
 
           {/* Descuento y precio original */}
           {tieneOferta && (
@@ -80,19 +148,51 @@ function DetalleProducto() {
           <h5>Descripción</h5>
           <p>{producto.descripcion}</p>
 
+          {/* Stock disponible */}
+          <p className={
+            agotado ? "text-danger" : "text-success"
+          }>
+            {agotado
+              ? "Producto agotado"
+              : `Stock disponible: ${stockDisponible}`}
+          </p>
+
           <div className="d-flex gap-3 mt-4 flex-wrap">
             <button
-                type="button"
-                className="btn btn-success"
-                onClick={() => agregarAlCarrito(producto)}
+              type="button"
+              className="btn btn-success"
+              onClick={() => agregarAlCarrito(producto)}
+              disabled={agotado || limiteAlcanzado}
             >
-                Agregar al carrito
+              {agotado
+                ? "Agotado"
+                : "Agregar al carrito"}
             </button>
 
-            <Link to="/" className="btn btn-outline-secondary">
+            <Link
+              to="/"
+              className="btn btn-outline-secondary"
+            >
               Volver al catálogo
             </Link>
           </div>
+
+          {limiteAlcanzado && !agotado && (
+            <p className="text-warning mt-3">
+              Ya tienes todas las unidades disponibles
+              en tu carrito.
+            </p>
+          )}
+
+          {mensajeStock &&
+            mensajeStock.includes(`"${producto.titulo}"`) && (
+              <div
+                className="alert alert-warning mt-3"
+                role="alert"
+              >
+                {mensajeStock}
+              </div>
+            )}
         </div>
       </div>
     </main>

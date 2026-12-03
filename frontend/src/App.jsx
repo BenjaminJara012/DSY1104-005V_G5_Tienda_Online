@@ -1,8 +1,10 @@
+﻿import VendedorPage from "./pages/vendedor/VendedorPage";
 
 import {
   Routes,
   Route,
-  Navigate
+  Navigate,
+  useLocation
 } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -15,6 +17,7 @@ import Categorias from "./pages/tienda/Categorias";
 import Ofertas from "./pages/tienda/Ofertas";
 import Busqueda from "./pages/tienda/Busqueda";
 import Checkout from "./pages/tienda/Checkout";
+import MisOrdenes from "./pages/tienda/MisOrdenes";
 import PagoExitoso from "./pages/tienda/PagoExitoso";
 import PagoError from "./pages/tienda/PagoError";
 
@@ -28,21 +31,64 @@ import {
 
 // Solo permite acceder al administrador autenticado.
 function RutaAdmin({ children }) {
-  const { esAdministrador } = useAuth();
+  const { esAdministrador, cargando } = useAuth();
+  if (cargando) return <p>Cargando...</p>;
+  return esAdministrador ? children : <Navigate to="/login" replace />;
+}
 
-  if (!esAdministrador) {
-    return <Navigate to="/login" replace />;
+function RutaVendedor({ children }) {
+  const { esVendedor, cargando } = useAuth();
+  if (cargando) return <p>Cargando...</p>;
+  return esVendedor ? children : <Navigate to="/login" replace />;
+}
+
+// Solo permite acceder a clientes autenticados.
+function RutaCliente({ children }) {
+  const {
+    esCliente,
+    estaAutenticado,
+    cargando
+  } = useAuth();
+
+  const location = useLocation();
+
+  if (cargando) {
+    return (
+      <p className="container py-5">
+        Cargando...
+      </p>
+    );
+  }
+
+  if (!estaAutenticado) {
+    const desde = location.pathname === "/checkout"
+      ? "/checkout"
+      : "/mis-ordenes";
+
+    return (
+      <Navigate
+        to="/login"
+        state={{ desde }}
+        replace
+      />
+    );
+  }
+
+  if (!esCliente) {
+    return <Navigate to="/" replace />;
   }
 
   return children;
 }
-
 function ContenidoApp() {
   return (
     <>
       <Navbar />
 
       <Routes>
+  <Route path="/vendedor" element={
+    <RutaVendedor><VendedorPage /></RutaVendedor>
+  } />
         {/* Rutas públicas de la tienda */}
         <Route path="/" element={<Home />} />
         <Route path="/productos" element={<Home />} />
@@ -61,14 +107,42 @@ function ContenidoApp() {
 
         <Route path="/ofertas" element={<Ofertas />} />
         <Route path="/buscar" element={<Busqueda />} />
-        <Route path="/checkout" element={<Checkout />} />
+        {/* Rutas protegidas del cliente */}
+        <Route
+          path="/checkout"
+          element={
+            <RutaCliente>
+              <Checkout />
+            </RutaCliente>
+          }
+        />
 
         <Route
           path="/pago-exitoso/:id"
-          element={<PagoExitoso />}
+          element={
+            <RutaCliente>
+              <PagoExitoso />
+            </RutaCliente>
+          }
         />
 
-        <Route path="/pago-error" element={<PagoError />} />
+        <Route
+          path="/pago-error"
+          element={
+            <RutaCliente>
+              <PagoError />
+            </RutaCliente>
+          }
+        />
+
+        <Route
+          path="/mis-ordenes"
+          element={
+            <RutaCliente>
+              <MisOrdenes />
+            </RutaCliente>
+          }
+        />
 
         {/* Inicio de sesión */}
         <Route path="/login" element={<Login />} />

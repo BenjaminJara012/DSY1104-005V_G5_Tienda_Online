@@ -1,12 +1,15 @@
-
-import { useCarrito } from "../../context/CarritoContext";
-import { obtenerProductosEnOferta } from "../../services/productosService";
-import ProductoCard from "../../components/ProductoCard";
-import { Link } from "react-router-dom";
+import { useCatalogo } from "../../context/CatalogoContext";
+import ListadoProductos from "../../components/ListadoProductos";
 
 function Ofertas() {
-  const productos = obtenerProductosEnOferta();
-  const { agregarAlCarrito } = useCarrito();
+  const { productos } = useCatalogo();
+
+  // Filtra los productos con descuentos activos.
+  const productosEnOferta = productos.filter(
+    (producto) =>
+      producto.oferta === true &&
+      Number(producto.descuento) > 0
+  );
 
   return (
     <main>
@@ -15,24 +18,10 @@ function Ofertas() {
           OFERTAS ESPECIALES
         </h2>
 
-        {productos.length === 0 ? (
-          <div className="text-center py-5">
-            <p>No hay ofertas disponibles actualmente.</p>
-            <Link to="/productos" className="btn btn-success">
-              Ver catálogo
-            </Link>
-          </div>
-        ) : (
-          <div className="productos-grid">
-            {productos.map((producto) => (
-              <ProductoCard
-                key={producto.id}
-                producto={producto}
-                onAgregar={agregarAlCarrito}
-              />
-            ))}
-          </div>
-        )}
+        <ListadoProductos
+          productos={productosEnOferta}
+          mensajeVacio="No hay ofertas disponibles actualmente."
+        />
       </section>
     </main>
   );
