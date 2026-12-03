@@ -1,4 +1,3 @@
-
 import {
   confirmarCompraAPI,
   obtenerMisOrdenesAPI,
@@ -8,7 +7,7 @@ import {
 } from "../src/services/ordenesApiService";
 
 describe("Servicio de órdenes del backend", () => {
-  const API = "http://localhost:8085/api";
+  const API = "http://localhost:8085/api/v1";
 
   const cliente = {
     nombre: "Cliente Demo",

@@ -5,7 +5,7 @@ import {
 
 const API_URL = (
     import.meta.env.VITE_TIENDA_API_URL ||
-    "http://localhost:8085/api"
+    "http://localhost:8085/api/v1"
 ).replace(/\/+$/, "");
 
 // Genera un error cuando no existe una sesión válida.

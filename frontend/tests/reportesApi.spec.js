@@ -9,7 +9,7 @@ import {
 
 describe("Servicio de reportes estadísticos", () => {
 
-  const API = "http://localhost:8085/api";
+  const API = "http://localhost:8085/api/v1";
 
   function respuestaJSON(datos, status = 200) {
     return new Response(JSON.stringify(datos), {

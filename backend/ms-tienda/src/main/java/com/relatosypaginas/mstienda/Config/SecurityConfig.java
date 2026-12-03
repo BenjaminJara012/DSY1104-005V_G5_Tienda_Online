@@ -103,72 +103,71 @@ public class SecurityConfig {
                 )
 
                 .authorizeHttpRequests(auth -> auth
+                        // Documentación Swagger y OpenAPI.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs",
+                                "/v3/api-docs/**"
+                        ).permitAll()
 
                         // Listado administrativo de productos activos e inactivos.
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/productos/todos"
+                                "/api/v1/productos/todos"
                         ).hasRole("ADMIN")
 
                         // Catálogo público.
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/productos",
-                                "/api/productos/**",
-                                "/api/categorias",
-                                "/api/categorias/**"
-                        ).permitAll()
-
-                        // Catálogo público.
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/productos",
-                                "/api/productos/**",
-                                "/api/categorias",
-                                "/api/categorias/**"
+                                "/api/v1/productos",
+                                "/api/v1/productos/**",
+                                "/api/v1/categorias",
+                                "/api/v1/categorias/**"
                         ).permitAll()
 
                         // Administración de productos y categorías.
                         .requestMatchers(
-                                "/api/productos",
-                                "/api/productos/**",
-                                "/api/categorias",
-                                "/api/categorias/**"
+                                "/api/v1/productos",
+                                "/api/v1/productos/**",
+                                "/api/v1/categorias",
+                                "/api/v1/categorias/**"
                         ).hasRole("ADMIN")
 
                         // Reportes administrativos.
                         .requestMatchers(
-                                "/api/reportes/**"
+                                "/api/v1/reportes/**"
                         ).hasRole("ADMIN")
 
                         // Registro de compras.
                         .requestMatchers(
                                 HttpMethod.POST,
-                                "/api/ordenes"
+                                "/api/v1/ordenes"
                         ).hasRole("CLIENTE")
 
                         // Listado general de órdenes.
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/ordenes"
+                                "/api/v1/ordenes"
                         ).hasAnyRole("ADMIN", "VENDEDOR")
 
-                        // Actualización de pedidos.
+                        // Solo el administrador puede actualizar estados de pedidos.
                         .requestMatchers(
                                 HttpMethod.PATCH,
-                                "/api/ordenes/*/estado"
-                        ).hasAnyRole("ADMIN", "VENDEDOR")
+                                "/api/v1/ordenes/*/estado"
+                        ).hasRole("ADMIN")
 
                         // Historial de compras del cliente autenticado.
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/ordenes/mis-ordenes"
+                                "/api/v1/ordenes/mis-ordenes"
                         ).hasRole("CLIENTE")
 
                         // Consulta individual con validación de propiedad.
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/ordenes/*"
+                                "/api/v1/ordenes/*"
                         ).hasAnyRole("ADMIN", "VENDEDOR", "CLIENTE")
 
                         // Deniega cualquier ruta no autorizada.
@@ -182,7 +181,7 @@ public class SecurityConfig {
                 );
 
         return http.build();
-    }
+        }
 
     // Permite las solicitudes provenientes del frontend React.
     @Bean

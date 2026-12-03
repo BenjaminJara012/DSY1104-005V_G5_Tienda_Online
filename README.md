@@ -37,10 +37,11 @@ El proyecto integra una aplicación frontend desarrollada con React y dos micros
 ### Vendedor
 
 - Consulta de productos activos.
-- Visualización de precios y stock.
+- Consulta del detalle de productos: imagen, descripción, categoría, precio original, descuento, precio final y stock.
 - Consulta de órdenes registradas.
-- Visualización de totales y estados de pedidos.
-- Actualización manual de los listados.
+- Consulta del detalle de órdenes: cliente, envío, productos, cantidades, subtotales, total y estados.
+- Actualización manual de los listados y reintento de consultas fallidas.
+- Acceso de solo lectura, sin permisos de modificación.
 
 ## 2. Arquitectura del sistema
 
@@ -85,6 +86,7 @@ Los microservicios utilizan una clave JWT compartida para permitir la validació
 - Jakarta Validation.
 - Lombok.
 - Maven.
+- SpringDoc OpenAPI y Swagger UI.
 
 ### Base de datos e infraestructura
 
@@ -235,7 +237,7 @@ npm.cmd ci
 Crear el archivo .env.local dentro de frontend, utilizando .env.example como referencia.
 
 ```env
-VITE_TIENDA_API_URL=http://localhost:8085/api
+VITE_TIENDA_API_URL=http://localhost:8085/api/v1
 ```
 
 Iniciar la aplicación:
@@ -262,7 +264,10 @@ Los usuarios se crean cuando no existen en la base de datos. Modificar esta vari
 
 ## 7. API REST — ms-tienda
 
-URL base: http://localhost:8085/api
+URL base: http://localhost:8085/api/v1
+
+- Swagger UI: http://localhost:8085/swagger-ui.html
+- OpenAPI JSON: http://localhost:8085/v3/api-docs
 
 ### Productos
 
@@ -297,7 +302,7 @@ URL base: http://localhost:8085/api
 | GET | /ordenes | ADMIN, VENDEDOR |
 | GET | /ordenes/mis-ordenes | CLIENTE |
 | GET | /ordenes/{codigo} | ADMIN, VENDEDOR, CLIENTE propietario |
-| PATCH | /ordenes/{codigo}/estado | ADMIN, VENDEDOR |
+| PATCH | /ordenes/{codigo}/estado | ADMIN |
 
 ### Reportes
 
@@ -316,12 +321,17 @@ Todos los endpoints de reportes requieren el rol ADMIN.
 
 URL base: http://localhost:8086/api/v1/auth
 
+- Swagger UI: http://localhost:8086/swagger-ui.html
+- OpenAPI JSON: http://localhost:8086/v3/api-docs
+
 | Método | Endpoint | Descripción |
 |---|---|---|
 | POST | /login | Iniciar sesión |
 | POST | /refresh | Renovar tokens |
 | POST | /logout | Revocar refresh token |
 | GET | /me | Consultar usuario autenticado |
+| GET | /admin | Comprobar acceso ADMIN |
+| GET | /vendedor | Comprobar acceso ADMIN o VENDEDOR |
 
 ## 9. Seguridad
 
@@ -348,10 +358,10 @@ El sistema utiliza autenticación mediante JWT y autorización basada en roles.
 | Registrar compras | No | Sí | No | No |
 | Consultar historial propio | No | Sí | No | No |
 | Consultar todas las órdenes | No | No | Sí | Sí |
-| Actualizar estados mediante API | No | No | Sí | Sí |
+| Actualizar estados mediante API | No | No | No | Sí |
 | Consultar reportes | No | No | No | Sí |
 
-La interfaz del vendedor está orientada a la consulta de productos y órdenes. La actualización de estados desde la interfaz se realiza mediante el panel administrativo.
+El vendedor puede consultar listados y detalles de productos y órdenes. La actualización de estados está restringida al rol ADMIN tanto en la interfaz como en la API.
 
 ### Respuestas HTTP
 
@@ -460,7 +470,7 @@ Las temporadas se agrupan dentro del año calendario:
 
 El módulo de reportes utiliza Lazy Loading para cargar sus componentes y dependencias cuando el usuario accede a dicha sección.
 
-Esta implementación permite separar la biblioteca de gráficos del paquete JavaScript inicial.
+Esta implementación permite separar la biblioteca de gráficos del paquete JavaScript inicial. En la compilación final, el paquete principal ocupa 337,88 kB y el módulo de reportes 485,10 kB. Frente a los 817,36 kB del paquete principal anterior a la optimización, la reducción es del 58,66 %.
 
 ## 13. Pruebas automatizadas
 
@@ -470,13 +480,13 @@ El proyecto utiliza pruebas unitarias, pruebas de componentes y pruebas de segur
 
 | Módulo | Herramienta | Pruebas aprobadas |
 |---|---|---:|
-| ms-tienda | JUnit, Mockito y MockMvc | 60 |
+| ms-tienda | JUnit, Mockito y MockMvc | 68 |
 | ms-auth | JUnit | 10 |
 | Frontend | Jasmine y Karma | 98 |
-| Frontend | Vitest y React Testing Library | 86 |
-| **Total** | | **254** |
+| Frontend | Vitest y React Testing Library | 101 |
+| **Total** | | **277** |
 
-Última validación: 254 pruebas aprobadas, sin fallos registrados.
+Última validación: 277 pruebas aprobadas, sin fallos registrados.
 
 ### Pruebas de ms-tienda
 
@@ -486,9 +496,9 @@ El proyecto utiliza pruebas unitarias, pruebas de componentes y pruebas de segur
 | ProductoServiceTest | 8 |
 | OrdenServiceTest | 16 |
 | ReporteServiceTest | 10 |
-| SecurityConfigTest | 18 |
+| SecurityConfigTest | 26 |
 | MsTiendaApplicationTests | 1 |
-| **Total** | **60** |
+| **Total** | **68** |
 
 Las pruebas verifican reglas de negocio, inventario, compras, reportes, autenticación, autorización y carga del contexto.
 
@@ -524,6 +534,7 @@ npx.cmd vitest run src/tests
 ```powershell
 npm.cmd run build
 npm.cmd run lint
+npm.cmd audit --omit=dev
 ```
 
 Última validación:
@@ -531,6 +542,7 @@ npm.cmd run lint
 - Compilación exitosa.
 - Cero errores del linter.
 - Cinco advertencias relacionadas con los contextos de React.
+- Cero vulnerabilidades detectadas por npm audit --omit=dev en las dependencias de producción del frontend.
 
 ## 14. Cobertura de código
 
@@ -570,8 +582,14 @@ Las pruebas automatizadas se complementan con verificaciones manuales mediante e
 | Categorías | 16 |
 | Órdenes y comprobantes | 20 |
 | Reportes estadísticos | 24 |
-| Panel vendedor | 10 |
-| **Total** | **102** |
+| Panel vendedor inicial | 10 |
+| Swagger | 9 |
+| Versionado REST | 24 |
+| Mejoras del vendedor | 26 |
+| Regresión funcional final | 24 |
+| **Total** | **185** |
+
+Estas verificaciones acumuladas incluyen regresiones y no necesariamente corresponden a casos únicos.
 
 También se realizaron verificaciones del catálogo público, carrito, checkout, autenticación, historial de compras, persistencia y concurrencia.
 
@@ -589,6 +607,8 @@ En una prueba de concurrencia, dos solicitudes intentaron adquirir cinco unidade
 - La prevención de solicitudes simultáneas desde React no constituye un mecanismo de idempotencia en el backend.
 - Los reportes por categoría utilizan la clasificación actual de los productos.
 - El cierre de sesión revoca el refresh token; los tokens de acceso emitidos pueden conservar su validez hasta expirar.
+- En una auditoría anterior se detectaron cuatro vulnerabilidades moderadas en dependencias de desarrollo; la auditoría final excluyó dichas dependencias.
+- Swagger está habilitado para la evaluación local; revisar su exposición antes de un despliegue público.
 - Se mantienen cinco advertencias del linter relacionadas con Fast Refresh y actualizaciones de estado dentro de efectos de React.
 - Los scripts de inicialización de MySQL se ejecutan al crear un volumen nuevo.
 - Modificar las credenciales del archivo .env no modifica automáticamente los usuarios existentes en MySQL.
@@ -598,6 +618,6 @@ En una prueba de concurrencia, dos solicitudes intentaron adquirir cinco unidade
 
 La aplicación integra el frontend React con los microservicios de tienda y autenticación, incorporando persistencia en MySQL, seguridad JWT, compras transaccionales, gestión administrativa y reportes estadísticos.
 
-La implementación cuenta con 254 pruebas automatizadas aprobadas y 102 verificaciones manuales aprobadas correspondientes a los módulos administrativos y vendedor.
+La implementación cuenta con 277 pruebas automatizadas aprobadas y 185 verificaciones manuales aprobadas acumuladas durante los bloques noveno y décimo.
 
 Proyecto académico desarrollado para la Evaluación Parcial 3 de Desarrollo Fullstack II — Duoc UC.

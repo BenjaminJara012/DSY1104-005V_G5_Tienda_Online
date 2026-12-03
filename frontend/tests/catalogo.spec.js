@@ -9,7 +9,7 @@ import {
 
 describe("Servicio del catálogo del backend", () => {
 
-  const BASE_URL = "http://localhost:8085/api";
+  const BASE_URL = "http://localhost:8085/api/v1";
 
   let fetchMock;
 

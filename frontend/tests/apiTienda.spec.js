@@ -29,7 +29,7 @@ describe("Comunicación HTTP con ms-tienda", () => {
     expect(resultado).toEqual(productos);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:8085/api/productos",
+      "http://localhost:8085/api/v1/productos",
       jasmine.any(Object)
     );
   });

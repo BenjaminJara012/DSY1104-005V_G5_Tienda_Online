@@ -11,7 +11,7 @@ import {
 
 describe("Servicio de administración del backend", () => {
 
-  const API = "http://localhost:8085/api";
+  const API = "http://localhost:8085/api/v1";
 
   const producto = {
     titulo: "Libro de prueba",

@@ -91,7 +91,7 @@ async function preparar() {
 
       define: {
         "import.meta.env.VITE_TIENDA_API_URL":
-          JSON.stringify("http://localhost:8085/api")
+          JSON.stringify("http://localhost:8085/api/v1")
       },
 
       plugins: [instrumentarServicios]
